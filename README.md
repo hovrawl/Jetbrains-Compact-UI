@@ -18,11 +18,17 @@
 - [ ] Configure the [CODECOV_TOKEN](https://docs.codecov.com/docs/quick-start) secret for automated test coverage reports on PRs
 
 <!-- Plugin description -->
-This Fancy IntelliJ Platform Plugin is going to be your implementation of the brilliant ideas that you have.
+Jetbrains-Compact-UI brings a compact, keyboard‑first interface to JetBrains IDEs by unifying side and bottom panes with their tool windows into cohesive “islands” you can control as a single unit.
 
-This specific section is a source for the [plugin.xml](/src/main/resources/META-INF/plugin.xml) file which will be extracted by the [Gradle](/build.gradle.kts) during the build process.
+Key features:
+- Island toggles: configurable shortcuts to open/close the left, right, and bottom islands as a whole (pane + active tool window).
+- Hover to expand: optional floating/collapsing islands that expand on mouse‑over to the last active tool and collapse on mouse‑out with sensible hysteresis to avoid flicker.
+- Global Compact Mode: auto‑hide the top toolbar and surrounding toolbars; reveal them on hover for a distraction‑reduced workspace.
+- Vertical Tabs: move editor tabs into a dedicated tool window with a vertical layout, keyboard navigation, and MRU‑aware ordering.
+- Accessible and performant: respects reduced motion and high‑contrast modes, avoids blocking the UI thread, and targets smooth animations.
+- Configurable and safe: per‑island settings, sensible defaults, and an emergency switch to restore stock UI behavior.
 
-To keep everything working, do not remove `<!-- ... -->` sections. 
+No analytics are collected by default. The plugin targets current JetBrains IDE releases and degrades gracefully when a capability isn’t available.
 <!-- Plugin description end -->
 
 ## Installation
