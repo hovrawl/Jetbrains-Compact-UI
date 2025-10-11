@@ -8,6 +8,8 @@ import com.intellij.ui.components.*
 import java.awt.GridBagConstraints
 import java.awt.GridBagLayout
 import javax.swing.JComponent
+import javax.swing.JSpinner
+import javax.swing.SpinnerNumberModel
 
 class CompactUiConfigurable : Configurable {
     private var panel: JBPanel<*>? = null
