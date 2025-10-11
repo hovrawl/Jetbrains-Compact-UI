@@ -1,0 +1,62 @@
+package com.github.hovrawl.jetbrainscompactui.islands
+
+import com.github.hovrawl.jetbrainscompactui.settings.CompactUiState
+import com.github.hovrawl.jetbrainscompactui.util.Platform
+import com.intellij.openapi.components.Service
+import com.intellij.openapi.components.service
+import com.intellij.openapi.diagnostic.Logger
+import com.intellij.openapi.project.Project
+import com.intellij.util.Alarm
+
+@Service(Service.Level.PROJECT)
+class HoverController(private val project: Project) {
+    private val log = Logger.getInstance(HoverController::class.java)
+    private val alarm = Alarm(Alarm.ThreadToUse.SWING_THREAD, project)
+
+    private data class Pending(var enter: Boolean = false, var leave: Boolean = false)
+    private val pending = mutableMapOf<IslandSide, Pending>()
+
+    private val state: CompactUiState get() = service()
+    private val islands: IslandManager get() = project.service()
+
+    fun enable(side: IslandSide) {
+        log.info("Enable hover for $side")
+        pending[side] = Pending()
+    }
+
+    fun disable(side: IslandSide) {
+        log.info("Disable hover for $side")
+        pending.remove(side)
+    }
+
+    fun onPointerEnter(side: IslandSide) {
+        val s = state.data.islands[side]?.validated() ?: return
+        val delay = if (Platform.isReducedMotionEnabled()) 0 else s.expandDelayMs
+        val p = pending.getOrPut(side) { Pending() }
+        p.enter = true
+        p.leave = false
+        alarm.cancelAllRequests()
+        alarm.addRequest({
+            if (p.enter && !p.leave && s.hoverEnabled) {
+                islands.open(side, pinned = false)
+            }
+        }, delay)
+    }
+
+    fun onPointerLeave(side: IslandSide) {
+        val s = state.data.islands[side]?.validated() ?: return
+        val delay = if (Platform.isReducedMotionEnabled()) 0 else s.collapseDelayMs
+        val p = pending.getOrPut(side) { Pending() }
+        p.leave = true
+        p.enter = false
+        alarm.cancelAllRequests()
+        alarm.addRequest({
+            if (p.leave && !p.enter) {
+                // Only close if not pinned
+                if (!state.data.islandStates[side]?.pinned!!) {
+                    islands.close(side)
+                }
+            }
+        }, delay)
+    }
+}

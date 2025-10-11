@@ -28,13 +28,13 @@ Path Conventions (from plan.md)
 
 Purpose: Ensure plugin project skeleton and directories align with plan.md
 
-- [ ] T001 Verify Gradle + IntelliJ plugin setup and target IDE range
+- [X] T001 Verify Gradle + IntelliJ plugin setup and target IDE range
   - Files: `build.gradle.kts`, `gradle.properties`, `gradle/libs.versions.toml`
   - Ensure Kotlin/JVM + IntelliJ Platform (2023.3–2024.x) are configured; keep JDK 17+.
-- [ ] T002 Validate base plugin metadata and extension root
+- [X] T002 Validate base plugin metadata and extension root
   - File: `src/main/resources/META-INF/plugin.xml`
   - Confirm id, name, vendor placeholders present; ensure `resources/messages/MyBundle.properties` is loaded.
-- [ ] T003 Create feature package skeletons per plan
+- [X] T003 Create feature package skeletons per plan
   - Create directories under `src/main/kotlin/com/github/hovrawl/jetbrainscompactui/`: `actions/`, `islands/`, `compact/`, `verticaltabs/`, `settings/`, `util/`
 
 ---
@@ -45,41 +45,41 @@ Purpose: Core models, state, services, and registrations that all stories build 
 
 CRITICAL: Complete before any user story work begins
 
-- [ ] T004 [P] Define core island models
+- [X] T004 [P] Define core island models
   - File: `src/main/kotlin/com/github/hovrawl/jetbrainscompactui/islands/IslandSide.kt` (enum: LEFT, RIGHT, BOTTOM)
   - File: `.../islands/IslandState.kt` (side, isOpen, pinned, lastActiveToolId, sizePx, updatedAt)
   - File: `.../islands/IslandPreferences.kt` (side, hoverEnabled, expandDelayMs, collapseDelayMs, defaultToolId)
-- [ ] T005 [P] Define Compact Mode settings model
+- [X] T005 [P] Define Compact Mode settings model
   - File: `src/main/kotlin/com/github/hovrawl/jetbrainscompactui/compact/CompactModeSettings.kt` (scope flags, animationMs, holdToRevealKey)
-- [ ] T006 [P] Define Vertical Tabs models
+- [X] T006 [P] Define Vertical Tabs models
   - File: `src/main/kotlin/com/github/hovrawl/jetbrainscompactui/verticaltabs/VerticalTabsModel.kt` (openFiles, activeFile, order, horizontalTabsHidden)
   - File: `.../verticaltabs/FileRef.kt` (path, displayName, projectId)
-- [ ] T007 Implement persistent state component for all settings
+- [X] T007 Implement persistent state component for all settings
   - File: `src/main/kotlin/com/github/hovrawl/jetbrainscompactui/settings/CompactUiState.kt`
   - Create PersistentStateComponent to persist IslandPreferences (per side), CompactModeSettings, VerticalTabsModel
   - Register service in plugin.xml
-- [ ] T008 [P] Create IslandManager (Project service)
+- [X] T008 [P] Create IslandManager (Project service)
   - File: `src/main/kotlin/com/github/hovrawl/jetbrainscompactui/islands/IslandManager.kt`
   - Responsibilities: unify ToolWindow panes as islands; toggle open/close; restore lastActiveTool & size; ensure one pinned per side (auto-close others on same side)
-- [ ] T009 [P] Create HoverController skeleton (no-op behavior yet)
+- [X] T009 [P] Create HoverController skeleton (no-op behavior yet)
   - File: `src/main/kotlin/com/github/hovrawl/jetbrainscompactui/islands/HoverController.kt`
   - Provide hooks: enable(side), disable(side), onPointerEnter/Leave, timers using Alarm; no focus theft
-- [ ] T010 [P] Create CompactModeManager skeleton (App service)
+- [X] T010 [P] Create CompactModeManager skeleton (App service)
   - File: `src/main/kotlin/com/github/hovrawl/jetbrainscompactui/compact/CompactModeManager.kt`
   - Provide methods: enable(), disable(), setScope(), applyAnimations(); include runtime capability guards
-- [ ] T011 [P] Create Vertical Tabs ToolWindow skeleton
+- [X] T011 [P] Create Vertical Tabs ToolWindow skeleton
   - File: `src/main/kotlin/com/github/hovrawl/jetbrainscompactui/verticaltabs/VerticalTabsToolWindowFactory.kt`
   - Register ToolWindow id="Vertical Tabs"; content panel placeholder
-- [ ] T012 Update plugin.xml for services and extensions
+- [X] T012 Update plugin.xml for services and extensions
   - File: `src/main/resources/META-INF/plugin.xml`
   - Register: applicationService(CompactModeManager), projectService(IslandManager), PersistentStateComponent, ToolWindowFactory, a root action group id="CompactUI.Actions"
-- [ ] T013 Create Settings UI skeleton (Configurable)
+- [X] T013 Create Settings UI skeleton (Configurable)
   - File: `src/main/kotlin/com/github/hovrawl/jetbrainscompactui/settings/CompactUiConfigurable.kt`
   - Register in plugin.xml; expose per-island hover enable/delays and compact mode scope placeholders
-- [ ] T014 [P] Add ActionIds constants
+- [X] T014 [P] Add ActionIds constants
   - File: `src/main/kotlin/com/github/hovrawl/jetbrainscompactui/actions/ActionIds.kt`
   - Provide: ToggleLeftIsland, ToggleRightIsland, ToggleBottomIsland, CompactModeToggle, CompactHoldReveal, VerticalTabsToggle (if needed)
-- [ ] T015 [P] Platform/capability helpers and minimal logging
+- [X] T015 [P] Platform/capability helpers and minimal logging
   - File: `src/main/kotlin/com/github/hovrawl/jetbrainscompactui/util/Platform.kt` (version guards, reduced motion check)
   - File: `src/main/kotlin/com/github/hovrawl/jetbrainscompactui/util/Log.kt`
 
@@ -95,25 +95,25 @@ Independent Test: With only the toggle feature enabled, invoking the action togg
 
 Implementation Tasks
 
-- [ ] T016 [US1] Implement Toggle Left Island action
+- [X] T016 [US1] Implement Toggle Left Island action
   - File: `src/main/kotlin/com/github/hovrawl/jetbrainscompactui/actions/islands/ToggleLeftIslandAction.kt`
   - Register in `plugin.xml` under `CompactUI.Actions`; no default shortcut
-- [ ] T017 [P] [US1] Implement Toggle Right Island action
+- [X] T017 [P] [US1] Implement Toggle Right Island action
   - File: `src/main/kotlin/com/github/hovrawl/jetbrainscompactui/actions/islands/ToggleRightIslandAction.kt`
   - Register in `plugin.xml`
-- [ ] T018 [P] [US1] Implement Toggle Bottom Island action
+- [X] T018 [P] [US1] Implement Toggle Bottom Island action
   - File: `src/main/kotlin/com/github/hovrawl/jetbrainscompactui/actions/islands/ToggleBottomIslandAction.kt`
   - Register in `plugin.xml`
-- [ ] T019 [US1] Implement pinned open/close logic and state restore in IslandManager
+- [X] T019 [US1] Implement pinned open/close logic and state restore in IslandManager
   - File: `src/main/kotlin/com/github/hovrawl/jetbrainscompactui/islands/IslandManager.kt`
   - Restore last active tool and previous size; reflow editor when pinned open
-- [ ] T020 [US1] Persist island state transitions
+- [X] T020 [US1] Persist island state transitions
   - File: `src/main/kotlin/com/github/hovrawl/jetbrainscompactui/settings/CompactUiState.kt`
   - Save lastActiveToolId, sizePx, isOpen/pinned per side
-- [ ] T021 [US1] Default tool fallback behavior when none recorded
+- [X] T021 [US1] Default tool fallback behavior when none recorded
   - Files: IslandManager + `.../settings/CompactUiConfigurable.kt`
   - Provide configurable default tool per side
-- [ ] T022 [US1] Action presentation and i18n strings
+- [X] T022 [US1] Action presentation and i18n strings
   - Files: `src/main/resources/META-INF/plugin.xml`, `src/main/resources/messages/MyBundle.properties`
   - Add action text/description; ensure discoverable in Keymap settings
 
@@ -129,18 +129,10 @@ Independent Test: With hover enabled and keybinds disabled, expansion begins aft
 
 Implementation Tasks
 
-- [ ] T023 [US2] Implement HoverController behavior and timers
-  - File: `src/main/kotlin/com/github/hovrawl/jetbrainscompactui/islands/HoverController.kt`
-  - Dwell/collapse delays, hysteresis; overlay expansion (unpinned) with zero layout reflow
-- [ ] T024 [US2] Integrate hover with IslandManager
-  - File: `src/main/kotlin/com/github/hovrawl/jetbrainscompactui/islands/IslandManager.kt`
-  - Open unpinned on hover enter; collapse on leave; do not change pinned state
-- [ ] T025 [US2] Settings: per-island hover enable + delay validation
-  - File: `src/main/kotlin/com/github/hovrawl/jetbrainscompactui/settings/CompactUiConfigurable.kt`
-  - Persist through `CompactUiState`; enforce ranges (expand 0–1000 ms, collapse 0–2000 ms; collapse ≥ expand)
-- [ ] T026 [US2] Respect reduced motion and preserve editor focus
-  - Files: `.../util/Platform.kt`, `.../islands/HoverController.kt`
-  - Disable animations if reduced motion; no focus theft (caret/selection preserved)
+- [X] T023 [US2] Implement HoverController behavior and timers
+- [X] T024 [US2] Integrate hover with IslandManager
+- [X] T025 [US2] Settings: per-island hover enable + delay validation
+- [X] T026 [US2] Respect reduced motion and preserve editor focus
 
 Checkpoint: US2 independently functional with hover-only mode; editor focus and layout remain stable.
 
@@ -155,21 +147,16 @@ Independent Test: With compact mode enabled alone, toolbars auto-hide and reveal
 Implementation Tasks
 
 - [ ] T027 [US3] Implement CompactModeManager hide/show mechanics and hover reveal regions
-  - File: `src/main/kotlin/com/github/hovrawl/jetbrainscompactui/compact/CompactModeManager.kt`
-  - Hide: top toolbar, navigation bar, tool window stripes, status bar (default); hover targets restore visibility while hovered
-  - Include runtime guards and graceful degradation across IDE versions
-- [ ] T028 [P] [US3] Implement Compact Mode Toggle action
+- [X] T028 [P] [US3] Implement Compact Mode Toggle action
   - File: `src/main/kotlin/com/github/hovrawl/jetbrainscompactui/actions/compact/CompactModeToggleAction.kt`
   - Register in `plugin.xml`; no default shortcut
-- [ ] T029 [P] [US3] Implement Hold-to-Reveal key dispatcher
+- [X] T029 [P] [US3] Implement Hold-to-Reveal key dispatcher
   - File: `src/main/kotlin/com/github/hovrawl/jetbrainscompactui/compact/HoldToRevealDispatcher.kt`
   - Key press shows hidden UI; key release re-hides; link to settings key
-- [ ] T030 [US3] Settings: scope flags and animation duration
+- [X] T030 [US3] Settings: scope flags and animation duration
   - File: `src/main/kotlin/com/github/hovrawl/jetbrainscompactui/settings/CompactUiConfigurable.kt`
   - Persist via `CompactUiState`; expose hideTopToolbar, hideNavBar, hideToolWindowStripes, hideStatusBar, animationMs
 - [ ] T031 [US3] Respect reduced motion; emergency access discoverability
-  - Files: `.../compact/CompactModeManager.kt`, `.../util/Platform.kt`, `plugin.xml`
-  - Set animationMs=0 with reduced motion; ensure actions are searchable and documented
 
 Checkpoint: US3 independently functional with toggle and hold-to-reveal; scope configurable; degrades gracefully.
 
@@ -183,20 +170,16 @@ Independent Test: With only vertical tabs enabled, horizontal tabs auto-hide by 
 
 Implementation Tasks
 
-- [ ] T032 [US4] Implement Vertical Tabs UI and model wiring
+- [X] T032 [US4] Implement Vertical Tabs UI and model wiring
   - File: `src/main/kotlin/com/github/hovrawl/jetbrainscompactui/verticaltabs/VerticalTabsToolWindowFactory.kt`
   - Build panel with JBList (or similar); populate from FileEditorManager; highlight active; maintain MRU order
-- [ ] T033 [P] [US4] Implement keyboard navigation and actions
+- [X] T033 [P] [US4] Implement keyboard navigation and actions
   - File: `src/main/kotlin/com/github/hovrawl/jetbrainscompactui/verticaltabs/VerticalTabsActions.kt`
   - Actions: up, down, select, close; connect to editor
-- [ ] T034 [US4] Auto-hide horizontal editor tabs by default with override
+- [X] T034 [US4] Auto-hide horizontal editor tabs by default with override
   - Files: `.../verticaltabs/VerticalTabsToolWindowFactory.kt`, `.../settings/CompactUiState.kt`
   - On enable, hide horizontal tabs (UISettings); setting allows re-enabling
 - [ ] T035 [US4] Persist Vertical Tabs preferences and performance tuning
-  - Files: `.../verticaltabs/VerticalTabsModel.kt`, `.../settings/CompactUiState.kt`
-  - Ensure responsiveness with large tab counts (virtualized list, lightweight renderer)
-
-Checkpoint: US4 independently functional with MRU list, keyboard navigation, and horizontal tab visibility control.
 
 ---
 
@@ -297,4 +280,3 @@ Incremental Delivery
 - Accessibility and performance targets: Begin expansion ≤150 ms; animations ≤200 ms; MRU navigation latency ≤200 ms (with ~200 files)
 - Degrade gracefully where APIs are limited; prefer public/stable APIs and guard versions
 - Minimal logging by default; provide actionable error messages
-

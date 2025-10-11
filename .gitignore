@@ -5,3 +5,10 @@
 .kotlin
 .qodana
 build
+# Additional common ignores
+.vscode/
+.run/
+out/
+*.iml
+Thumbs.db
+*.log

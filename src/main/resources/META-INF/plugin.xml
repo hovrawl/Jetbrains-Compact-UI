@@ -1,7 +1,7 @@
 <!-- Plugin Configuration File. Read more: https://plugins.jetbrains.com/docs/intellij/plugin-configuration-file.html -->
 <idea-plugin>
     <id>com.github.hovrawl.jetbrainscompactui</id>
-    <name>Jetbrains-Compact-UI</name>
+    <name>Compact UI</name>
     <vendor>hovrawl</vendor>
 
     <depends>com.intellij.modules.platform</depends>
@@ -9,7 +9,23 @@
     <resource-bundle>messages.MyBundle</resource-bundle>
 
     <extensions defaultExtensionNs="com.intellij">
+        <!-- Existing samples -->
         <toolWindow factoryClass="com.github.hovrawl.jetbrainscompactui.toolWindow.MyToolWindowFactory" id="MyToolWindow"/>
         <postStartupActivity implementation="com.github.hovrawl.jetbrainscompactui.startup.MyProjectActivity" />
+
+        <!-- New registrations (services are annotated and not declared here) -->
+        <toolWindow id="Vertical Tabs" factoryClass="com.github.hovrawl.jetbrainscompactui.verticaltabs.VerticalTabsToolWindowFactory"/>
+
+        <!-- Settings UI -->
+        <applicationConfigurable instance="com.github.hovrawl.jetbrainscompactui.settings.CompactUiConfigurable" id="com.github.hovrawl.jetbrainscompactui.settings" displayName="Compact UI" />
     </extensions>
+
+    <actions>
+        <group id="CompactUI.Actions" text="Compact UI" popup="true">
+            <action id="CompactUI.ToggleLeftIsland" class="com.github.hovrawl.jetbrainscompactui.actions.islands.ToggleLeftIslandAction" text="Toggle Left Island" description="Open/close the left island as a unit"/>
+            <action id="CompactUI.ToggleRightIsland" class="com.github.hovrawl.jetbrainscompactui.actions.islands.ToggleRightIslandAction" text="Toggle Right Island" description="Open/close the right island as a unit"/>
+            <action id="CompactUI.ToggleBottomIsland" class="com.github.hovrawl.jetbrainscompactui.actions.islands.ToggleBottomIslandAction" text="Toggle Bottom Island" description="Open/close the bottom island as a unit"/>
+            <action id="CompactUI.CompactModeToggle" class="com.github.hovrawl.jetbrainscompactui.actions.compact.CompactModeToggleAction" text="Compact Mode: Toggle" description="Enable/disable Compact Mode"/>
+        </group>
+    </actions>
 </idea-plugin>
