@@ -1,4 +1,4 @@
-# Jetbrains-Compact-UI
+# Compact UI
 
 ![Build](https://github.com/hovrawl/Jetbrains-Compact-UI/workflows/Build/badge.svg)
 [![Version](https://img.shields.io/jetbrains/plugin/v/MARKETPLACE_ID.svg)](https://plugins.jetbrains.com/plugin/MARKETPLACE_ID)
@@ -18,7 +18,7 @@
 - [ ] Configure the [CODECOV_TOKEN](https://docs.codecov.com/docs/quick-start) secret for automated test coverage reports on PRs
 
 <!-- Plugin description -->
-Jetbrains-Compact-UI brings a compact, keyboard‑first interface to JetBrains IDEs by unifying side and bottom panes with their tool windows into cohesive “islands” you can control as a single unit.
+Compact UI brings a compact, keyboard‑first interface to JetBrains IDEs by unifying side and bottom panes with their tool windows into cohesive “islands” you can control as a single unit.
 
 Key features:
 - Island toggles: configurable shortcuts to open/close the left, right, and bottom islands as a whole (pane + active tool window).
@@ -35,7 +35,7 @@ No analytics are collected by default. The plugin targets current JetBrains IDE 
 
 - Using the IDE built-in plugin system:
   
-  <kbd>Settings/Preferences</kbd> > <kbd>Plugins</kbd> > <kbd>Marketplace</kbd> > <kbd>Search for "Jetbrains-Compact-UI"</kbd> >
+  <kbd>Settings/Preferences</kbd> > <kbd>Plugins</kbd> > <kbd>Marketplace</kbd> > <kbd>Search for "Compact UI"</kbd> >
   <kbd>Install</kbd>
   
 - Using JetBrains Marketplace:

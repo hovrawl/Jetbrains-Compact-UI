@@ -1,6 +1,6 @@
 <!-- Keep a Changelog guide -> https://keepachangelog.com -->
 
-# Jetbrains-Compact-UI Changelog
+# Compact UI Changelog
 
 ## [Unreleased]
 ### Added
