@@ -56,6 +56,11 @@ class IslandManager(private val project: Project) {
 
     fun close(side: IslandSide) {
         val manager = ToolWindowManager.getInstance(project)
+        // Capture currently visible tool window on this side to restore later
+        val currentVisible = toolWindowsOnSide(manager, side).firstOrNull { it.isVisible }
+        if (currentVisible != null) {
+            updateLastActiveTool(side, currentVisible.id)
+        }
         toolWindowsOnSide(manager, side).forEach { tw ->
             if (tw.isVisible) tw.hide()
         }
@@ -78,6 +83,17 @@ class IslandManager(private val project: Project) {
             pinned = pinned,
             lastActiveToolId = lastActiveToolId ?: prev?.lastActiveToolId,
             sizePx = sizePx ?: prev?.sizePx,
+        )
+    }
+
+    private fun updateLastActiveTool(side: IslandSide, toolId: String) {
+        val prev = appState.data.islandStates[side]
+        appState.data.islandStates[side] = IslandState(
+            side = side,
+            isOpen = prev?.isOpen ?: false,
+            pinned = prev?.pinned ?: false,
+            lastActiveToolId = toolId,
+            sizePx = prev?.sizePx,
         )
     }
 
@@ -111,9 +127,9 @@ class IslandManager(private val project: Project) {
     private fun anchorMatches(tw: ToolWindow, side: IslandSide): Boolean {
         val anchor = tw.anchor
         return when (side) {
-            IslandSide.LEFT -> anchor == ToolWindowAnchor.LEFT
-            IslandSide.RIGHT -> anchor == ToolWindowAnchor.RIGHT
-            IslandSide.BOTTOM -> anchor == ToolWindowAnchor.BOTTOM
+            IslandSide.LEFT -> anchor == com.intellij.openapi.wm.ToolWindowAnchor.LEFT
+            IslandSide.RIGHT -> anchor == com.intellij.openapi.wm.ToolWindowAnchor.RIGHT
+            IslandSide.BOTTOM -> anchor == com.intellij.openapi.wm.ToolWindowAnchor.BOTTOM
         }
     }
 }
