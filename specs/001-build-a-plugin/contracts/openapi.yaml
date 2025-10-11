@@ -1,0 +1,98 @@
+openapi: 3.0.3
+info:
+  title: Compact UI Plugin Actions (Conceptual)
+  version: 1.0.0
+  description: |
+    Conceptual contract for user actions, modeled as endpoints for testability.
+    These are not network APIs; they represent addressable actions with inputs/outputs for integration tests.
+servers:
+  - url: plugin://local
+paths:
+  /actions/islands/toggle:
+    post:
+      summary: Toggle island open/closed
+      operationId: toggleIsland
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                side:
+                  type: string
+                  enum: [left, right, bottom]
+                pinned:
+                  type: boolean
+                  description: true if invoked via explicit toggle (pinned open)
+              required: [side]
+      responses:
+        '200':
+          description: Island state updated
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  isOpen: { type: boolean }
+                  pinned: { type: boolean }
+  /actions/islands/hover:
+    post:
+      summary: Apply hover expand/collapse
+      operationId: hoverIsland
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                side: { type: string, enum: [left, right, bottom] }
+                event: { type: string, enum: [enter, leave] }
+              required: [side, event]
+      responses:
+        '200': { description: OK }
+  /actions/compact/toggle:
+    post:
+      summary: Toggle Compact Mode on/off
+      operationId: toggleCompactMode
+      responses:
+        '200': { description: OK }
+  /actions/compact/hold-reveal:
+    post:
+      summary: Hold-to-reveal press or release
+      operationId: holdReveal
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                press: { type: boolean }
+              required: [press]
+      responses:
+        '200': { description: OK }
+  /actions/vertical-tabs/enable:
+    post:
+      summary: Enable Vertical Tabs (auto-hide horizontal tabs by default)
+      operationId: enableVerticalTabs
+      responses:
+        '200': { description: OK }
+  /actions/vertical-tabs/navigate:
+    post:
+      summary: Navigate/select/close within vertical tabs
+      operationId: verticalTabsAction
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                action: { type: string, enum: [up, down, select, close] }
+                file: { type: string }
+              required: [action]
+      responses:
+        '200': { description: OK }
+
