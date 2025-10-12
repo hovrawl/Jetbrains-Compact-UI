@@ -45,6 +45,7 @@ class HoverController(private val project: Project) {
 
     fun onPointerLeave(side: IslandSide) {
         val s = state.data.islands[side]?.validated() ?: return
+        if (!s.hoverEnabled) return
         val delay = if (Platform.isReducedMotionEnabled()) 0 else s.collapseDelayMs
         val p = pending.getOrPut(side) { Pending() }
         p.leave = true
@@ -52,8 +53,8 @@ class HoverController(private val project: Project) {
         alarm.cancelAllRequests()
         alarm.addRequest({
             if (p.leave && !p.enter) {
-                // Only close if not pinned
-                if (!state.data.islandStates[side]?.pinned!!) {
+                val pinned = state.data.islandStates[side]?.pinned == true
+                if (!pinned) {
                     islands.close(side)
                 }
             }

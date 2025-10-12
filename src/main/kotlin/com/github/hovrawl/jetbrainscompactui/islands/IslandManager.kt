@@ -7,6 +7,8 @@ import com.intellij.openapi.project.Project
 import com.intellij.openapi.wm.ToolWindow
 import com.intellij.openapi.wm.ToolWindowManager
 import com.github.hovrawl.jetbrainscompactui.settings.CompactUiState
+import java.awt.KeyboardFocusManager
+import javax.swing.SwingUtilities
 
 @Service(Service.Level.PROJECT)
 class IslandManager(private val project: Project) {
@@ -49,7 +51,16 @@ class IslandManager(private val project: Project) {
 
         val toOpen = selectToolWindowsForSide(manager, side, preferred)
         if (toOpen.isNotEmpty()) {
+            // Capture current focus to restore later for transient opens
+            val focusOwner = if (!pinned) KeyboardFocusManager.getCurrentKeyboardFocusManager().focusOwner else null
+
             toOpen.forEach { it.show() }
+
+            // Restore focus back to editor to avoid focus theft when hovering
+            if (focusOwner != null) {
+                SwingUtilities.invokeLater { focusOwner.requestFocusInWindow() }
+            }
+
             // Persist state: remember exactly what we showed (ids, up to 2)
             setState(side, isOpen = true, pinned = pinned, lastActiveToolIds = toOpen.map { it.id })
         } else {

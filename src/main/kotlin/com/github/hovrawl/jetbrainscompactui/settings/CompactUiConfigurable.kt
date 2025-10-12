@@ -1,8 +1,10 @@
 package com.github.hovrawl.jetbrainscompactui.settings
 
+import com.github.hovrawl.jetbrainscompactui.compact.CompactModeManager
 import com.github.hovrawl.jetbrainscompactui.compact.CompactModeSettings
 import com.github.hovrawl.jetbrainscompactui.islands.IslandPreferences
 import com.github.hovrawl.jetbrainscompactui.islands.IslandSide
+import com.intellij.openapi.components.service
 import com.intellij.openapi.options.Configurable
 import com.intellij.ui.components.*
 import java.awt.GridBagConstraints
@@ -91,6 +93,7 @@ class CompactUiConfigurable : Configurable {
 
         // Initialize from state
         val s = CompactUiState.getInstance().data
+        enableCompactMode.isSelected = s.compactMode.enabled
         leftDefaultTool.text = s.islands[IslandSide.LEFT]?.defaultToolId.orEmpty()
         rightDefaultTool.text = s.islands[IslandSide.RIGHT]?.defaultToolId.orEmpty()
         bottomDefaultTool.text = s.islands[IslandSide.BOTTOM]?.defaultToolId.orEmpty()
@@ -123,7 +126,8 @@ class CompactUiConfigurable : Configurable {
                     (hr.expand.model as SpinnerNumberModel).number.toInt() != (pref?.expandDelayMs ?: 150) ||
                     (hr.collapse.model as SpinnerNumberModel).number.toInt() != (pref?.collapseDelayMs ?: 250)
         }
-        return leftDefaultTool.text != (s.islands[IslandSide.LEFT]?.defaultToolId ?: "") ||
+        return enableCompactMode.isSelected != s.compactMode.enabled ||
+                leftDefaultTool.text != (s.islands[IslandSide.LEFT]?.defaultToolId ?: "") ||
                 rightDefaultTool.text != (s.islands[IslandSide.RIGHT]?.defaultToolId ?: "") ||
                 bottomDefaultTool.text != (s.islands[IslandSide.BOTTOM]?.defaultToolId ?: "") ||
                 hoverModified(IslandSide.LEFT, hoverLeft) ||
@@ -137,10 +141,10 @@ class CompactUiConfigurable : Configurable {
     }
 
     override fun apply() {
-        val service = CompactUiState.getInstance()
+        val stateSvc = CompactUiState.getInstance()
         fun update(side: IslandSide, value: String) {
-            val current = service.data.islands[side] ?: IslandPreferences(side)
-            service.data.islands[side] = current.copy(defaultToolId = value.ifBlank { null }).validated()
+            val current = stateSvc.data.islands[side] ?: IslandPreferences(side)
+            stateSvc.data.islands[side] = current.copy(defaultToolId = value.ifBlank { null }).validated()
         }
         update(IslandSide.LEFT, leftDefaultTool.text)
         update(IslandSide.RIGHT, rightDefaultTool.text)
@@ -150,8 +154,8 @@ class CompactUiConfigurable : Configurable {
             val expand = (hr.expand.model as SpinnerNumberModel).number.toInt().coerceIn(0, 1000)
             val collapseRaw = (hr.collapse.model as SpinnerNumberModel).number.toInt().coerceIn(0, 2000)
             val collapse = collapseRaw.coerceAtLeast(expand)
-            val current = service.data.islands[side] ?: IslandPreferences(side)
-            service.data.islands[side] = current.copy(
+            val current = stateSvc.data.islands[side] ?: IslandPreferences(side)
+            stateSvc.data.islands[side] = current.copy(
                 hoverEnabled = hr.enable.isSelected,
                 expandDelayMs = expand,
                 collapseDelayMs = collapse,
@@ -169,6 +173,13 @@ class CompactUiConfigurable : Configurable {
         )
         val reducedMotion = com.github.hovrawl.jetbrainscompactui.util.Platform.isReducedMotionEnabled()
         val animation = (animMs.model as SpinnerNumberModel).number.toInt().let { if (reducedMotion) 0 else it }
-        service.data = service.data.copy(compactMode = service.data.compactMode.copy(scope = scope, animationMs = animation))
+
+        // Apply to runtime manager and persist
+        val mgr = service<CompactModeManager>()
+        mgr.setScope(scope)
+        mgr.applyAnimations(animation)
+        if (enableCompactMode.isSelected) mgr.enable() else mgr.disable()
+
+        stateSvc.data = stateSvc.data.copy(compactMode = mgr.settings)
     }
 }
