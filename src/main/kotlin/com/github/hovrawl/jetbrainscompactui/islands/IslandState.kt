@@ -1,12 +1,12 @@
 package com.github.hovrawl.jetbrainscompactui.islands
 
-import java.time.Instant
-
+// XML-serialization-friendly state holder for an island. Defaults allow safe deserialization
+// even when some fields are missing or when older saved states are present.
 data class IslandState(
-    val side: IslandSide,
-    val isOpen: Boolean = false,
-    val pinned: Boolean = false,
-    val lastActiveToolIds: List<String> = emptyList(),
-    val sizePx: Int? = null,
-    val updatedAt: Instant = Instant.now(),
+    var side: IslandSide = IslandSide.LEFT,
+    var isOpen: Boolean = false,
+    var pinned: Boolean = false,
+    var lastActiveToolIds: MutableList<String> = mutableListOf(),
+    var sizePx: Int? = null,
+    var updatedAtMillis: Long = System.currentTimeMillis(),
 )

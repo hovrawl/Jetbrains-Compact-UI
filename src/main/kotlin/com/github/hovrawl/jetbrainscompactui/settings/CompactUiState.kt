@@ -21,7 +21,7 @@ class CompactUiState : PersistentStateComponent<CompactUiState.State> {
             IslandSide.RIGHT to IslandPreferences(IslandSide.RIGHT),
             IslandSide.BOTTOM to IslandPreferences(IslandSide.BOTTOM),
         ),
-        @Transient
+        @get:Transient
         var islandStates: MutableMap<IslandSide, IslandState> = mutableMapOf(
             IslandSide.LEFT to IslandState(IslandSide.LEFT),
             IslandSide.RIGHT to IslandState(IslandSide.RIGHT),
@@ -41,6 +41,28 @@ class CompactUiState : PersistentStateComponent<CompactUiState.State> {
 
     override fun loadState(state: State) {
         this.myState = state
+        normalize()
+    }
+
+    private fun normalize() {
+        // Ensure islands map contains all sides and consistent side fields
+        IslandSide.values().forEach { side ->
+            val pref = myState.islands[side] ?: IslandPreferences(side = side)
+            if (pref.side != side) pref.side = side
+            myState.islands[side] = pref
+        }
+        // Ensure islandStates map contains all sides and consistent side fields (transient; runtime only)
+        if (myState.islandStates.isEmpty()) {
+            myState.islandStates = mutableMapOf()
+        }
+        IslandSide.values().forEach { side ->
+            val st = myState.islandStates[side] ?: IslandState(side = side)
+            if (st.side != side) st.side = side
+            // Ensure mutable list instance
+            st.lastActiveToolIds = st.lastActiveToolIds?.toMutableList() ?: mutableListOf()
+            myState.islandStates[side] = st
+        }
+        // Compact mode defaults are already safe via data class defaults
     }
 
     companion object {

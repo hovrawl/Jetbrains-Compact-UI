@@ -62,7 +62,7 @@ class IslandManager(private val project: Project) {
             }
 
             // Persist state: remember exactly what we showed (ids, up to 2)
-            setState(side, isOpen = true, pinned = pinned, lastActiveToolIds = toOpen.map { it.id })
+            setState(side, isOpen = true, pinned = pinned, lastActiveToolIds = toOpen.map { it.id }.toMutableList())
         } else {
             log.warn("No tool windows found for side=$side to open")
             setState(side, isOpen = false, pinned = false)
@@ -94,7 +94,7 @@ class IslandManager(private val project: Project) {
         side: IslandSide,
         isOpen: Boolean,
         pinned: Boolean,
-        lastActiveToolIds: List<String>? = null,
+        lastActiveToolIds: MutableList<String>? = null,
         sizePx: Int? = null,
     ) {
         val prev = appState.data.islandStates[side]
@@ -102,7 +102,7 @@ class IslandManager(private val project: Project) {
             side = side,
             isOpen = isOpen,
             pinned = pinned,
-            lastActiveToolIds = lastActiveToolIds ?: prev?.lastActiveToolIds.orEmpty(),
+            lastActiveToolIds = lastActiveToolIds ?: prev?.lastActiveToolIds?.toMutableList() ?: mutableListOf(),
             sizePx = sizePx ?: prev?.sizePx,
         )
     }
@@ -113,7 +113,7 @@ class IslandManager(private val project: Project) {
             side = side,
             isOpen = prev?.isOpen ?: false,
             pinned = prev?.pinned ?: false,
-            lastActiveToolIds = toolIds.take(2),
+            lastActiveToolIds = toolIds.take(2).toMutableList(),
             sizePx = prev?.sizePx,
         )
     }

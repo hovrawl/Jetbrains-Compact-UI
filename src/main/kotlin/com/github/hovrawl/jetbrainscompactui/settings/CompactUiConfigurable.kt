@@ -6,6 +6,7 @@ import com.github.hovrawl.jetbrainscompactui.islands.IslandPreferences
 import com.github.hovrawl.jetbrainscompactui.islands.IslandSide
 import com.intellij.openapi.components.service
 import com.intellij.openapi.options.Configurable
+import com.intellij.ui.TitledSeparator
 import com.intellij.ui.components.*
 import java.awt.GridBagConstraints
 import java.awt.GridBagLayout
@@ -15,19 +16,16 @@ import javax.swing.SpinnerNumberModel
 
 class CompactUiConfigurable : Configurable {
     private var panel: JBPanel<*>? = null
-    private val enableCompactMode = JBCheckBox("Enable Compact Mode (preview)")
 
-    private val leftDefaultTool = JBTextField()
-    private val rightDefaultTool = JBTextField()
-    private val bottomDefaultTool = JBTextField()
-
+    // Compact Mode section
+    private val enableCompactMode = JBCheckBox("Enable Compact Mode")
     private val hideTop = JBCheckBox("Hide Top Toolbar", true)
     private val hideNav = JBCheckBox("Hide Navigation Bar", true)
     private val hideStripes = JBCheckBox("Hide Tool Window Stripes", true)
     private val hideStatus = JBCheckBox("Hide Status Bar", true)
     private val animMs = JSpinner(SpinnerNumberModel(150, 0, 1000, 10))
 
-    // Per-island hover settings
+    // Per-island hover settings section
     private data class HoverRow(val enable: JBCheckBox, val expand: JSpinner, val collapse: JSpinner)
     private val hoverLeft = HoverRow(JBCheckBox("Enable Hover (Left)"), JSpinner(SpinnerNumberModel(150, 0, 1000, 10)), JSpinner(SpinnerNumberModel(250, 0, 2000, 10)))
     private val hoverRight = HoverRow(JBCheckBox("Enable Hover (Right)"), JSpinner(SpinnerNumberModel(150, 0, 1000, 10)), JSpinner(SpinnerNumberModel(250, 0, 2000, 10)))
@@ -41,7 +39,13 @@ class CompactUiConfigurable : Configurable {
             gridx = 0
             gridy = 0
             anchor = GridBagConstraints.WEST
+            fill = GridBagConstraints.HORIZONTAL
+            weightx = 1.0
         }
+
+        // Compact Mode section
+        p.add(TitledSeparator("Compact Mode"), c)
+        c.gridy++
         p.add(enableCompactMode, c)
 
         fun row(label: String, comp: JComponent) {
@@ -50,17 +54,19 @@ class CompactUiConfigurable : Configurable {
             p.add(JBLabel(label), c)
             c.gridx = 1
             p.add(comp, c)
+            c.gridx = 0
         }
 
-        row("Default Left ToolWindow ID:", leftDefaultTool)
-        row("Default Right ToolWindow ID:", rightDefaultTool)
-        row("Default Bottom ToolWindow ID:", bottomDefaultTool)
+        row("Top Toolbar:", hideTop)
+        row("Navigation Bar:", hideNav)
+        row("Tool Window Stripes:", hideStripes)
+        row("Status Bar:", hideStatus)
+        row("Animation (ms):", animMs)
 
+        // Hover section
         c.gridy++
         c.gridx = 0
-        c.gridwidth = 2
-        p.add(JBLabel("Per-Island Hover Settings:"), c)
-        c.gridwidth = 1
+        p.add(TitledSeparator("Hover Behaviour"), c)
 
         fun hoverRow(name: String, hr: HoverRow) {
             c.gridy++
@@ -74,29 +80,16 @@ class CompactUiConfigurable : Configurable {
             rowPanel.add(hr.collapse)
             c.gridx = 1
             p.add(rowPanel, c)
+            c.gridx = 0
         }
 
         hoverRow("Left", hoverLeft)
         hoverRow("Right", hoverRight)
         hoverRow("Bottom", hoverBottom)
 
-        c.gridy++
-        c.gridx = 0
-        c.gridwidth = 2
-        p.add(JBLabel("Compact Mode Scope:"), c)
-        c.gridwidth = 1
-        row("Top Toolbar:", hideTop)
-        row("Navigation Bar:", hideNav)
-        row("Tool Window Stripes:", hideStripes)
-        row("Status Bar:", hideStatus)
-        row("Animation (ms):", animMs)
-
         // Initialize from state
         val s = CompactUiState.getInstance().data
         enableCompactMode.isSelected = s.compactMode.enabled
-        leftDefaultTool.text = s.islands[IslandSide.LEFT]?.defaultToolId.orEmpty()
-        rightDefaultTool.text = s.islands[IslandSide.RIGHT]?.defaultToolId.orEmpty()
-        bottomDefaultTool.text = s.islands[IslandSide.BOTTOM]?.defaultToolId.orEmpty()
 
         fun initHover(side: IslandSide, hr: HoverRow) {
             val pref = s.islands[side]
@@ -114,6 +107,13 @@ class CompactUiConfigurable : Configurable {
         hideStatus.isSelected = s.compactMode.scope.hideStatusBar
         (animMs.model as SpinnerNumberModel).value = s.compactMode.animationMs
 
+        fun updateScopeEnablement() {
+            val enabled = enableCompactMode.isSelected
+            listOf(hideTop, hideNav, hideStripes, hideStatus, animMs).forEach { it.isEnabled = enabled }
+        }
+        enableCompactMode.addChangeListener { updateScopeEnablement() }
+        updateScopeEnablement()
+
         panel = p
         return p
     }
@@ -127,9 +127,6 @@ class CompactUiConfigurable : Configurable {
                     (hr.collapse.model as SpinnerNumberModel).number.toInt() != (pref?.collapseDelayMs ?: 250)
         }
         return enableCompactMode.isSelected != s.compactMode.enabled ||
-                leftDefaultTool.text != (s.islands[IslandSide.LEFT]?.defaultToolId ?: "") ||
-                rightDefaultTool.text != (s.islands[IslandSide.RIGHT]?.defaultToolId ?: "") ||
-                bottomDefaultTool.text != (s.islands[IslandSide.BOTTOM]?.defaultToolId ?: "") ||
                 hoverModified(IslandSide.LEFT, hoverLeft) ||
                 hoverModified(IslandSide.RIGHT, hoverRight) ||
                 hoverModified(IslandSide.BOTTOM, hoverBottom) ||
@@ -142,13 +139,6 @@ class CompactUiConfigurable : Configurable {
 
     override fun apply() {
         val stateSvc = CompactUiState.getInstance()
-        fun update(side: IslandSide, value: String) {
-            val current = stateSvc.data.islands[side] ?: IslandPreferences(side)
-            stateSvc.data.islands[side] = current.copy(defaultToolId = value.ifBlank { null }).validated()
-        }
-        update(IslandSide.LEFT, leftDefaultTool.text)
-        update(IslandSide.RIGHT, rightDefaultTool.text)
-        update(IslandSide.BOTTOM, bottomDefaultTool.text)
 
         fun applyHover(side: IslandSide, hr: HoverRow) {
             val expand = (hr.expand.model as SpinnerNumberModel).number.toInt().coerceIn(0, 1000)
@@ -180,6 +170,7 @@ class CompactUiConfigurable : Configurable {
         mgr.applyAnimations(animation)
         if (enableCompactMode.isSelected) mgr.enable() else mgr.disable()
 
-        stateSvc.data = stateSvc.data.copy(compactMode = mgr.settings)
+        // Persist settings snapshot from manager
+        stateSvc.data.compactMode = mgr.settings
     }
 }
