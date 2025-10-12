@@ -1,9 +1,12 @@
 package com.github.hovrawl.jetbrainscompactui.compact
 
+import com.github.hovrawl.jetbrainscompactui.islands.IslandManager
+import com.github.hovrawl.jetbrainscompactui.islands.IslandSide
 import com.github.hovrawl.jetbrainscompactui.util.Platform
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.diagnostic.Logger
+import com.intellij.openapi.project.ProjectManager
 
 @Service(Service.Level.APP)
 class CompactModeManager {
@@ -17,6 +20,10 @@ class CompactModeManager {
     fun enable() {
         settings = settings.copy(enabled = true)
         applyScope(hide = true)
+        // When stripes are not hidden, collapse islands down to their icons by closing any open tool windows
+        if (!settings.scope.hideToolWindowStripes) {
+            collapseIslandsToIcons()
+        }
         log.info("Compact Mode enabled")
     }
 
@@ -28,7 +35,12 @@ class CompactModeManager {
 
     fun setScope(scope: CompactModeSettings.Scope) {
         settings = settings.copy(scope = scope)
-        if (settings.enabled) applyScope(hide = true)
+        if (settings.enabled) {
+            applyScope(hide = true)
+            if (!settings.scope.hideToolWindowStripes) {
+                collapseIslandsToIcons()
+            }
+        }
         log.info("Compact Mode scope updated: $scope")
     }
 
@@ -42,6 +54,20 @@ class CompactModeManager {
         if (!settings.enabled) return
         ApplicationManager.getApplication().invokeLater {
             applyScope(hide = !press, temporary = true)
+        }
+    }
+
+    private fun collapseIslandsToIcons() {
+        try {
+            ProjectManager.getInstance().openProjects.forEach { project ->
+                val islandManager = project.getService(IslandManager::class.java) ?: return@forEach
+                // Close all sides; Hover will reopen transiently on demand
+                islandManager.close(IslandSide.LEFT)
+                islandManager.close(IslandSide.RIGHT)
+                islandManager.close(IslandSide.BOTTOM)
+            }
+        } catch (t: Throwable) {
+            log.warn("Failed to collapse islands to icons: ${t.message}")
         }
     }
 

@@ -45,14 +45,15 @@ class EdgeHoverWatcher(private val project: Project) : Disposable {
             leaveAll()
             return
         }
-        val edge = 6 // px threshold
         val height = frame.height
         val width = frame.width
 
+        val threshold = stripeHoverThresholdPx()
+
         val nowInside = mutableSetOf<IslandSide>()
-        if (x in 0..edge) nowInside += IslandSide.LEFT
-        if (x in (width - edge)..width) nowInside += IslandSide.RIGHT
-        if (y in (height - edge)..height) nowInside += IslandSide.BOTTOM
+        if (x in 0..threshold) nowInside += IslandSide.LEFT
+        if (x in (width - threshold)..width) nowInside += IslandSide.RIGHT
+        if (y in (height - threshold)..height) nowInside += IslandSide.BOTTOM
 
         // Enter newly entered sides
         (nowInside - inside).forEach { side ->
@@ -63,6 +64,30 @@ class EdgeHoverWatcher(private val project: Project) : Disposable {
             hover.onPointerLeave(side)
         }
         inside.clear(); inside.addAll(nowInside)
+    }
+
+    private fun stripeHoverThresholdPx(): Int {
+        // If tool window stripes are visible, widen hover zone to approx. stripe size
+        return if (areStripesVisible()) 48 else 6
+    }
+
+    private fun areStripesVisible(): Boolean {
+        return try {
+            val cls = Class.forName("com.intellij.ide.ui.UISettings")
+            val getInstance = cls.getMethod("getInstance")
+            val ui = getInstance.invoke(null)
+            val hideGetter = ui.javaClass.methods.firstOrNull { it.name in listOf("isHideToolStripes", "getHideToolStripes") && it.parameterCount == 0 }
+            val showGetter = ui.javaClass.methods.firstOrNull { it.name in listOf("isShowToolWindowsBars", "getShowToolWindowsBars") && it.parameterCount == 0 }
+            val hide = (hideGetter?.invoke(ui) as? Boolean)
+            val show = (showGetter?.invoke(ui) as? Boolean)
+            when {
+                hide != null -> !hide
+                show != null -> show
+                else -> true // default assume visible
+            }
+        } catch (_: Throwable) {
+            true
+        }
     }
 
     private fun leaveAll() {

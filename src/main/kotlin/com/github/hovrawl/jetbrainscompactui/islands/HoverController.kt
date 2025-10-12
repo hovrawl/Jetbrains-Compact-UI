@@ -1,5 +1,6 @@
 package com.github.hovrawl.jetbrainscompactui.islands
 
+import com.github.hovrawl.jetbrainscompactui.compact.CompactModeManager
 import com.github.hovrawl.jetbrainscompactui.settings.CompactUiState
 import com.github.hovrawl.jetbrainscompactui.util.Platform
 import com.intellij.openapi.components.Service
@@ -18,6 +19,7 @@ class HoverController(private val project: Project) {
 
     private val state: CompactUiState get() = service()
     private val islands: IslandManager get() = project.service()
+    private val compact: CompactModeManager get() = service()
 
     fun enable(side: IslandSide) {
         log.info("Enable hover for $side")
@@ -31,13 +33,15 @@ class HoverController(private val project: Project) {
 
     fun onPointerEnter(side: IslandSide) {
         val s = state.data.islands[side]?.validated() ?: return
+        val hoverAllowed = s.hoverEnabled || compact.settings.enabled
+        if (!hoverAllowed) return
         val delay = if (Platform.isReducedMotionEnabled()) 0 else s.expandDelayMs
         val p = pending.getOrPut(side) { Pending() }
         p.enter = true
         p.leave = false
         alarm.cancelAllRequests()
         alarm.addRequest({
-            if (p.enter && !p.leave && s.hoverEnabled) {
+            if (p.enter && !p.leave) {
                 islands.open(side, pinned = false)
             }
         }, delay)
@@ -45,7 +49,8 @@ class HoverController(private val project: Project) {
 
     fun onPointerLeave(side: IslandSide) {
         val s = state.data.islands[side]?.validated() ?: return
-        if (!s.hoverEnabled) return
+        val hoverAllowed = s.hoverEnabled || compact.settings.enabled
+        if (!hoverAllowed) return
         val delay = if (Platform.isReducedMotionEnabled()) 0 else s.collapseDelayMs
         val p = pending.getOrPut(side) { Pending() }
         p.leave = true

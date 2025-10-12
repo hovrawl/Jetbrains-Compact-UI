@@ -141,6 +141,7 @@ Independent Test: With compact mode enabled alone, toolbars auto-hide and reveal
 Implementation Tasks
 
 - [ ] T027 [US3] Implement CompactModeManager hide/show mechanics and hover reveal regions
+- [X] T027a [US3] When Compact Mode is enabled AND tool window stripes are visible, collapse islands to icons and allow hover-to-open regardless of per-island hover setting (no floating look yet)
 - [X] T028 [P] [US3] Implement Compact Mode Toggle action
   - File: `src/main/kotlin/com/github/hovrawl/jetbrainscompactui/actions/compact/CompactModeToggleAction.kt`
   - Register in `plugin.xml`; no default shortcut
