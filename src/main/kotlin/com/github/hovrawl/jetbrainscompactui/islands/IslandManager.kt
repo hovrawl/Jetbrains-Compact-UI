@@ -17,28 +17,26 @@ class IslandManager(private val project: Project) {
 
     private val appState: CompactUiState get() = service()
 
+    // Track previous view mode for transient hover opens (type + autoHide)
+    private data class PrevViewState(val typeEnum: Any?, val autoHide: Boolean?)
+    private val prevView: MutableMap<String, PrevViewState> = mutableMapOf()
+
     fun toggle(side: IslandSide, pinned: Boolean = true) {
-        // Determine current status from actual UI visibility, not just stored state
         val manager = ToolWindowManager.getInstance(project)
         val anyVisible = toolWindowsOnSide(manager, side).any { it.isVisible }
-        if (anyVisible) {
-            close(side)
-        } else {
-            open(side, pinned)
-        }
+        if (anyVisible) close(side) else open(side, pinned)
     }
 
-    fun hoverEnter(side: IslandSide) {
-        project.service<HoverController>().onPointerEnter(side)
-    }
+    fun hoverEnter(side: IslandSide) { project.service<HoverController>().onPointerEnter(side) }
+    fun hoverLeave(side: IslandSide) { project.service<HoverController>().onPointerLeave(side) }
 
-    fun hoverLeave(side: IslandSide) {
-        project.service<HoverController>().onPointerLeave(side)
-    }
-
-    fun open(side: IslandSide, pinned: Boolean = false) {
-        // Enforce one pinned island per side
-        if (pinned) hideAllOnSide(side)
+    fun open(
+        side: IslandSide,
+        pinned: Boolean = false,
+        transientPinned: Boolean = false,
+        hoverType: HoverType? = null,
+    ) {
+        if (pinned && !transientPinned) hideAllOnSide(side)
 
         val state = appState.data
         val prefs = state.islands[side]?.validated() ?: IslandPreferences(side)
@@ -51,18 +49,29 @@ class IslandManager(private val project: Project) {
 
         val toOpen = selectToolWindowsForSide(manager, side, preferred)
         if (toOpen.isNotEmpty()) {
-            // Capture current focus to restore later for transient opens
-            val focusOwner = if (!pinned) KeyboardFocusManager.getCurrentKeyboardFocusManager().focusOwner else null
+            val focusOwner = if (!pinned || transientPinned) KeyboardFocusManager.getCurrentKeyboardFocusManager().focusOwner else null
 
+            // Snapshot previous view mode BEFORE show(), as show() may force a default
+            toOpen.forEach { tw ->
+                if (hoverType != null && !prevView.containsKey(tw.id)) {
+                    prevView[tw.id] = PrevViewState(typeEnum = getType(tw), autoHide = getAutoHide(tw))
+                }
+            }
+
+            // Show first; platform may reset the mode here
             toOpen.forEach { it.show() }
 
-            // Restore focus back to editor to avoid focus theft when hovering
+            // Then enforce desired hover view mode (Slide/Push)
+            toOpen.forEach { tw ->
+                hoverType?.let { applyHoverViewMode(tw, it) }
+            }
+
             if (focusOwner != null) {
                 SwingUtilities.invokeLater { focusOwner.requestFocusInWindow() }
             }
 
-            // Persist state: remember exactly what we showed (ids, up to 2)
-            setState(side, isOpen = true, pinned = pinned, lastActiveToolIds = toOpen.map { it.id }.toMutableList())
+            val persistPinned = if (transientPinned && pinned) false else pinned
+            setState(side, isOpen = true, pinned = persistPinned, lastActiveToolIds = toOpen.map { it.id }.toMutableList())
         } else {
             log.warn("No tool windows found for side=$side to open")
             setState(side, isOpen = false, pinned = false)
@@ -71,24 +80,21 @@ class IslandManager(private val project: Project) {
 
     fun close(side: IslandSide) {
         val manager = ToolWindowManager.getInstance(project)
-        // Capture all currently visible tool windows on this side (deterministic order)
-        val visibleIds = toolWindowsOnSide(manager, side)
-            .filter { it.isVisible }
-            .map { it.id }
-            .take(2)
-        if (visibleIds.isNotEmpty()) {
-            updateLastActiveTools(side, visibleIds)
+        val visible = toolWindowsOnSide(manager, side).filter { it.isVisible }
+        val visibleIds = visible.map { it.id }.take(2)
+        if (visibleIds.isNotEmpty()) updateLastActiveTools(side, visibleIds)
+
+        // Restore previously saved view modes for transient hover windows
+        visible.forEach { tw ->
+            prevView.remove(tw.id)?.let { prev ->
+                prev.typeEnum?.let { setType(tw, it) }
+                prev.autoHide?.let { setAutoHide(tw, it) }
+            }
         }
-        toolWindowsOnSide(manager, side).forEach { tw ->
-            if (tw.isVisible) tw.hide()
-        }
+
+        toolWindowsOnSide(manager, side).forEach { tw -> if (tw.isVisible) tw.hide() }
         setState(side, isOpen = false, pinned = false)
     }
-
-    private fun getIsOpen(side: IslandSide): Boolean =
-        ToolWindowManager.getInstance(project).let { manager ->
-            toolWindowsOnSide(manager, side).any { it.isVisible }
-        }
 
     private fun setState(
         side: IslandSide,
@@ -123,28 +129,95 @@ class IslandManager(private val project: Project) {
         side: IslandSide,
         preferredIds: List<String>
     ): List<ToolWindow> {
-        // Use preferred ids if they match the side and exist
-        val fromPreferred = preferredIds.mapNotNull { id ->
-            manager.getToolWindow(id)?.takeIf { anchorMatches(it, side) }
-        }
+        val fromPreferred = preferredIds.mapNotNull { id -> manager.getToolWindow(id)?.takeIf { anchorMatches(it, side) } }
         if (fromPreferred.isNotEmpty()) return fromPreferred.take(2)
-
-        // Default behavior when nothing saved: open a single top/left tool
         return toolWindowsOnSide(manager, side).firstOrNull()?.let { listOf(it) } ?: emptyList()
     }
 
     private fun hideAllOnSide(side: IslandSide) {
         val manager = ToolWindowManager.getInstance(project)
-        toolWindowsOnSide(manager, side).forEach { tw ->
-            if (tw.isVisible) tw.hide()
+        toolWindowsOnSide(manager, side).forEach { tw -> if (tw.isVisible) tw.hide() }
+    }
+
+    // --- View mode helpers ---
+    private fun applyHoverViewMode(tw: ToolWindow, hover: HoverType) {
+        try {
+            if (!prevView.containsKey(tw.id)) {
+                prevView[tw.id] = PrevViewState(typeEnum = getType(tw), autoHide = getAutoHide(tw))
+            }
+            when (hover) {
+                HoverType.SLIDE -> {
+                    if (!setType(tw, toolWindowTypeConst("SLIDING"))) {
+                        setAutoHide(tw, true)
+                    }
+                }
+                HoverType.PUSH -> {
+                    val ok = setType(tw, toolWindowTypeConst("DOCKED"))
+                    if (!ok) {
+                        setAutoHide(tw, false)
+                    } else {
+                        setAutoHide(tw, false)
+                    }
+                }
+            }
+        } catch (t: Throwable) {
+            log.debug("applyHoverViewMode failed for ${tw.id}: ${t.message}")
         }
     }
 
-    private fun toolWindowsOnSide(manager: ToolWindowManager, side: IslandSide): List<ToolWindow> {
-        return manager.toolWindowIds
-            .mapNotNull { id -> manager.getToolWindow(id) }
-            .filter { anchorMatches(it, side) }
+    private fun getAutoHide(tw: ToolWindow): Boolean? = try {
+        val m = tw.javaClass.methods.firstOrNull { it.name in listOf("isAutoHide", "getAutoHide") && it.parameterCount == 0 }
+        (m?.invoke(tw) as? Boolean)
+    } catch (_: Throwable) { null }
+
+    private fun setAutoHide(tw: ToolWindow, autoHide: Boolean): Boolean = try {
+        val m = tw.javaClass.methods.firstOrNull { it.name == "setAutoHide" && it.parameterCount == 1 && it.parameterTypes[0] == Boolean::class.java }
+        if (m != null) { m.invoke(tw, autoHide); true } else false
+    } catch (t: Throwable) { log.debug("ToolWindow.setAutoHide reflection failed for ${tw.id}: ${t.message}"); false }
+
+    private fun getType(tw: ToolWindow): Any? = try {
+        // Accept any no-arg getType-like method returning an enum
+        tw.javaClass.methods.firstOrNull { it.name.startsWith("getType") && it.parameterCount == 0 && it.returnType.isEnum }?.invoke(tw)
+    } catch (_: Throwable) { null }
+
+    private fun setType(tw: ToolWindow, typeEnum: Any?): Boolean {
+        return try {
+            if (typeEnum == null) return false
+            val methods = tw.javaClass.methods.filter { it.name == "setType" && it.parameterCount >= 1 }
+            val m = methods.firstOrNull { m ->
+                val p0 = m.parameterTypes[0]
+                p0.isEnum || p0.name.contains("ToolWindowType")
+            } ?: return false
+            val args: Array<Any?> = when (m.parameterCount) {
+                1 -> arrayOf(typeEnum)
+                2 -> {
+                    val p1 = m.parameterTypes[1]
+                    when {
+                        p1 == java.lang.Boolean.TYPE -> arrayOf(typeEnum, java.lang.Boolean.TRUE)
+                        Runnable::class.java.isAssignableFrom(p1) -> arrayOf(typeEnum, Runnable { })
+                        else -> arrayOf(typeEnum, null)
+                    }
+                }
+                else -> {
+                    // Fill remaining with nulls
+                    Array(m.parameterCount) { idx -> if (idx == 0) typeEnum else null }
+                }
+            }
+            m.invoke(tw, *args)
+            true
+        } catch (t: Throwable) {
+            log.debug("ToolWindow.setType reflection failed for ${tw.id}: ${t.message}")
+            false
+        }
     }
+
+    private fun toolWindowTypeConst(name: String): Any? = try {
+        val cls = Class.forName("com.intellij.openapi.wm.ToolWindowType")
+        cls.enumConstants?.firstOrNull { (it as Enum<*>).name == name }
+    } catch (_: Throwable) { null }
+
+    private fun toolWindowsOnSide(manager: ToolWindowManager, side: IslandSide): List<ToolWindow> =
+        manager.toolWindowIds.mapNotNull { id -> manager.getToolWindow(id) }.filter { anchorMatches(it, side) }
 
     private fun anchorMatches(tw: ToolWindow, side: IslandSide): Boolean {
         val anchor = tw.anchor

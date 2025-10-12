@@ -32,26 +32,29 @@ class HoverController(private val project: Project) {
     }
 
     fun onPointerEnter(side: IslandSide) {
-        val s = state.data.islands[side]?.validated() ?: return
-        val hoverAllowed = s.hoverEnabled || compact.settings.enabled
+        val prefs = state.data.islands[side]?.validated() ?: return
+        val hoverAllowed = prefs.hoverEnabled || compact.settings.enabled
         if (!hoverAllowed) return
-        val delay = if (Platform.isReducedMotionEnabled()) 0 else s.expandDelayMs
+        val delay = if (Platform.isReducedMotionEnabled()) 0 else prefs.expandDelayMs
         val p = pending.getOrPut(side) { Pending() }
         p.enter = true
         p.leave = false
         alarm.cancelAllRequests()
         alarm.addRequest({
             if (p.enter && !p.leave) {
-                islands.open(side, pinned = false)
+                when (prefs.hoverType) {
+                    HoverType.SLIDE -> islands.open(side, pinned = false, transientPinned = false, hoverType = HoverType.SLIDE)
+                    HoverType.PUSH -> islands.open(side, pinned = true, transientPinned = true, hoverType = HoverType.PUSH)
+                }
             }
         }, delay)
     }
 
     fun onPointerLeave(side: IslandSide) {
-        val s = state.data.islands[side]?.validated() ?: return
-        val hoverAllowed = s.hoverEnabled || compact.settings.enabled
+        val prefs = state.data.islands[side]?.validated() ?: return
+        val hoverAllowed = prefs.hoverEnabled || compact.settings.enabled
         if (!hoverAllowed) return
-        val delay = if (Platform.isReducedMotionEnabled()) 0 else s.collapseDelayMs
+        val delay = if (Platform.isReducedMotionEnabled()) 0 else prefs.collapseDelayMs
         val p = pending.getOrPut(side) { Pending() }
         p.leave = true
         p.enter = false

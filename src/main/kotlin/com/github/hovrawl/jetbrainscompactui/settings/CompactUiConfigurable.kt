@@ -4,17 +4,16 @@ import com.github.hovrawl.jetbrainscompactui.compact.CompactModeManager
 import com.github.hovrawl.jetbrainscompactui.compact.CompactModeSettings
 import com.github.hovrawl.jetbrainscompactui.islands.IslandPreferences
 import com.github.hovrawl.jetbrainscompactui.islands.IslandSide
+import com.github.hovrawl.jetbrainscompactui.islands.HoverType
 import com.intellij.openapi.components.service
 import com.intellij.openapi.options.Configurable
 import com.intellij.ui.TitledSeparator
 import com.intellij.ui.components.*
+import com.intellij.util.ui.JBUI
 import java.awt.GridBagConstraints
 import java.awt.GridBagLayout
-import java.awt.Insets
 import java.awt.Dimension
-import javax.swing.JComponent
-import javax.swing.JSpinner
-import javax.swing.SpinnerNumberModel
+import javax.swing.*
 
 class CompactUiConfigurable : Configurable {
     private var panel: JBPanel<*>? = null
@@ -28,10 +27,10 @@ class CompactUiConfigurable : Configurable {
     private val animMs = JSpinner(SpinnerNumberModel(150, 0, 1000, 10))
 
     // Per-island hover settings section
-    private data class HoverRow(val enable: JBCheckBox, val expand: JSpinner, val collapse: JSpinner)
-    private val hoverLeft = HoverRow(JBCheckBox("Enable Hover (Left)"), JSpinner(SpinnerNumberModel(150, 0, 1000, 10)), JSpinner(SpinnerNumberModel(250, 0, 2000, 10)))
-    private val hoverRight = HoverRow(JBCheckBox("Enable Hover (Right)"), JSpinner(SpinnerNumberModel(150, 0, 1000, 10)), JSpinner(SpinnerNumberModel(250, 0, 2000, 10)))
-    private val hoverBottom = HoverRow(JBCheckBox("Enable Hover (Bottom)"), JSpinner(SpinnerNumberModel(150, 0, 1000, 10)), JSpinner(SpinnerNumberModel(250, 0, 2000, 10)))
+    private data class HoverRow(val enable: JBCheckBox, val type: JComboBox<HoverType>, val expand: JSpinner, val collapse: JSpinner)
+    private val hoverLeft = HoverRow(JBCheckBox("Enable Hover (Left)"), JComboBox(HoverType.entries.toTypedArray()), JSpinner(SpinnerNumberModel(150, 0, 1000, 10)), JSpinner(SpinnerNumberModel(250, 0, 2000, 10)))
+    private val hoverRight = HoverRow(JBCheckBox("Enable Hover (Right)"), JComboBox(HoverType.entries.toTypedArray()), JSpinner(SpinnerNumberModel(150, 0, 1000, 10)), JSpinner(SpinnerNumberModel(250, 0, 2000, 10)))
+    private val hoverBottom = HoverRow(JBCheckBox("Enable Hover (Bottom)"), JComboBox(HoverType.entries.toTypedArray()), JSpinner(SpinnerNumberModel(150, 0, 1000, 10)), JSpinner(SpinnerNumberModel(250, 0, 2000, 10)))
 
     override fun getDisplayName(): String = "Compact UI"
 
@@ -43,20 +42,20 @@ class CompactUiConfigurable : Configurable {
             anchor = GridBagConstraints.WEST
             fill = GridBagConstraints.HORIZONTAL
             weightx = 1.0
-            insets = Insets(0, 0, 0, 0)
+            insets = JBUI.insets(0)
         }
 
         // Compact Mode section
         p.add(TitledSeparator("Compact Mode"), c)
         c.gridy++
-        c.insets = Insets(2, 0, 4, 0)
+        c.insets = JBUI.insets(2, 0, 4, 0)
         p.add(enableCompactMode, c)
 
         // Add scope checkboxes directly, slightly indented
         fun addScopeCheckbox(cb: JBCheckBox) {
             c.gridy++
             c.gridx = 0
-            c.insets = Insets(2, 12, 0, 0)
+            c.insets = JBUI.insets(2, 12, 0, 0)
             p.add(cb, c)
         }
         addScopeCheckbox(hideTop)
@@ -67,7 +66,7 @@ class CompactUiConfigurable : Configurable {
         // Compact, inline animation row
         c.gridy++
         c.gridx = 0
-        c.insets = Insets(6, 12, 4, 0)
+        c.insets = JBUI.insets(6, 12, 4, 0)
         val animRow = JBPanel<JBPanel<*>>()
         animRow.add(JBLabel("Animation (ms):"))
         // Make spinner compact
@@ -81,19 +80,21 @@ class CompactUiConfigurable : Configurable {
         // Hover section
         c.gridy++
         c.gridx = 0
-        c.insets = Insets(12, 0, 0, 0)
+        c.insets = JBUI.insets(12, 0, 0, 0)
         p.add(TitledSeparator("Hover Behaviour"), c)
 
         fun hoverGroup(name: String, hr: HoverRow) {
             // Toggle row
             c.gridy++
             c.gridx = 0
-            c.insets = Insets(6, 0, 2, 0)
+            c.insets = JBUI.insets(6, 0, 2, 0)
             hr.enable.text = "Enable hover ($name)"
             p.add(hr.enable, c)
 
             // Nested settings panel
             val nested = JBPanel<JBPanel<*>>()
+            nested.add(JBLabel("Hover type:"))
+            nested.add(hr.type)
             nested.add(JBLabel("Expand (ms):"))
             nested.add(hr.expand)
             nested.add(JBLabel("Collapse (ms):"))
@@ -101,14 +102,14 @@ class CompactUiConfigurable : Configurable {
 
             fun updateNestedEnabled() {
                 val enabled = hr.enable.isSelected
-                listOf(hr.expand, hr.collapse).forEach { it.isEnabled = enabled }
+                listOf(hr.type, hr.expand, hr.collapse).forEach { it.isEnabled = enabled }
             }
             hr.enable.addChangeListener { updateNestedEnabled() }
             updateNestedEnabled()
 
             c.gridx = 0
             c.gridy++
-            c.insets = Insets(0, 16, 4, 0) // indent nested under toggle
+            c.insets = JBUI.insets(0, 16, 4, 0) // indent nested under toggle
             p.add(nested, c)
         }
 
@@ -123,6 +124,7 @@ class CompactUiConfigurable : Configurable {
         fun initHover(side: IslandSide, hr: HoverRow) {
             val pref = s.islands[side]
             hr.enable.isSelected = pref?.hoverEnabled ?: false
+            hr.type.selectedItem = pref?.hoverType ?: HoverType.SLIDE
             (hr.expand.model as SpinnerNumberModel).value = pref?.expandDelayMs ?: 150
             (hr.collapse.model as SpinnerNumberModel).value = pref?.collapseDelayMs ?: 250
         }
@@ -152,6 +154,7 @@ class CompactUiConfigurable : Configurable {
         fun hoverModified(side: IslandSide, hr: HoverRow): Boolean {
             val pref = s.islands[side]
             return hr.enable.isSelected != (pref?.hoverEnabled ?: false) ||
+                    (hr.type.selectedItem as HoverType) != (pref?.hoverType ?: HoverType.SLIDE) ||
                     (hr.expand.model as SpinnerNumberModel).number.toInt() != (pref?.expandDelayMs ?: 150) ||
                     (hr.collapse.model as SpinnerNumberModel).number.toInt() != (pref?.collapseDelayMs ?: 250)
         }
@@ -176,6 +179,7 @@ class CompactUiConfigurable : Configurable {
             val current = stateSvc.data.islands[side] ?: IslandPreferences(side)
             stateSvc.data.islands[side] = current.copy(
                 hoverEnabled = hr.enable.isSelected,
+                hoverType = (hr.type.selectedItem as HoverType),
                 expandDelayMs = expand,
                 collapseDelayMs = collapse,
             ).validated()

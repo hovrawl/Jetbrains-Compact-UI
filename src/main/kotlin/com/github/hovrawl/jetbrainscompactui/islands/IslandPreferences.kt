@@ -3,6 +3,7 @@ package com.github.hovrawl.jetbrainscompactui.islands
 data class IslandPreferences(
     var side: IslandSide = IslandSide.LEFT,
     var hoverEnabled: Boolean = false,
+    var hoverType: HoverType = HoverType.SLIDE,
     var expandDelayMs: Int = 150,
     var collapseDelayMs: Int = 250,
     var defaultToolId: String? = null,
