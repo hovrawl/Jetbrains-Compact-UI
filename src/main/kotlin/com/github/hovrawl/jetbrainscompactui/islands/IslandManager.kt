@@ -16,8 +16,10 @@ class IslandManager(private val project: Project) {
     private val appState: CompactUiState get() = service()
 
     fun toggle(side: IslandSide, pinned: Boolean = true) {
-        val isOpen = getIsOpen(side)
-        if (isOpen) {
+        // Determine current status from actual UI visibility, not just stored state
+        val manager = ToolWindowManager.getInstance(project)
+        val anyVisible = toolWindowsOnSide(manager, side).any { it.isVisible }
+        if (anyVisible) {
             close(side)
         } else {
             open(side, pinned)
@@ -72,7 +74,10 @@ class IslandManager(private val project: Project) {
         setState(side, isOpen = false, pinned = false)
     }
 
-    private fun getIsOpen(side: IslandSide): Boolean = appState.data.islandStates[side]?.isOpen == true
+    private fun getIsOpen(side: IslandSide): Boolean =
+        ToolWindowManager.getInstance(project).let { manager ->
+            toolWindowsOnSide(manager, side).any { it.isVisible }
+        }
 
     private fun setState(
         side: IslandSide,
@@ -113,8 +118,8 @@ class IslandManager(private val project: Project) {
         }
         if (fromPreferred.isNotEmpty()) return fromPreferred.take(2)
 
-        // Otherwise choose first up to two available on the side
-        return toolWindowsOnSide(manager, side).take(2)
+        // Default behavior when nothing saved: open a single top/left tool
+        return toolWindowsOnSide(manager, side).firstOrNull()?.let { listOf(it) } ?: emptyList()
     }
 
     private fun hideAllOnSide(side: IslandSide) {

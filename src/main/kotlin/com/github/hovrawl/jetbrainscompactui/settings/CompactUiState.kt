@@ -10,6 +10,7 @@ import com.github.hovrawl.jetbrainscompactui.islands.IslandPreferences
 import com.github.hovrawl.jetbrainscompactui.islands.IslandSide
 import com.github.hovrawl.jetbrainscompactui.islands.IslandState
 import com.github.hovrawl.jetbrainscompactui.verticaltabs.VerticalTabsModel
+import com.intellij.util.xmlb.annotations.Transient
 
 @State(name = "CompactUiState", storages = [Storage("compact-ui.xml")])
 @Service(Service.Level.APP)
@@ -21,6 +22,7 @@ class CompactUiState : PersistentStateComponent<CompactUiState.State> {
             IslandSide.RIGHT to IslandPreferences(IslandSide.RIGHT),
             IslandSide.BOTTOM to IslandPreferences(IslandSide.BOTTOM),
         ),
+        @Transient
         var islandStates: MutableMap<IslandSide, IslandState> = mutableMapOf(
             IslandSide.LEFT to IslandState(IslandSide.LEFT),
             IslandSide.RIGHT to IslandState(IslandSide.RIGHT),
