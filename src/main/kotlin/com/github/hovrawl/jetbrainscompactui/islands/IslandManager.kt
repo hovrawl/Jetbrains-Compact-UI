@@ -5,7 +5,6 @@ import com.intellij.openapi.components.service
 import com.intellij.openapi.diagnostic.Logger
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.wm.ToolWindow
-import com.intellij.openapi.wm.ToolWindowAnchor
 import com.intellij.openapi.wm.ToolWindowManager
 import com.github.hovrawl.jetbrainscompactui.settings.CompactUiState
 
@@ -41,25 +40,31 @@ class IslandManager(private val project: Project) {
         val prefs = state.islands[side]?.validated() ?: IslandPreferences(side)
         val manager = ToolWindowManager.getInstance(project)
 
-        val toolWindow = selectToolWindowForSide(manager, side, state.islandStates[side]?.lastActiveToolId
-            ?: prefs.defaultToolId)
-        if (toolWindow != null) {
-            // Show (pinned open implies normal show; overlay hover is separate story)
-            toolWindow.show()
-            // Persist state
-            setState(side, isOpen = true, pinned = pinned, lastActiveToolId = toolWindow.id)
+        val preferred = state.islandStates[side]?.lastActiveToolIds
+            .takeIf { !it.isNullOrEmpty() }
+            ?: prefs.defaultToolId?.let { listOf(it) }
+            ?: emptyList()
+
+        val toOpen = selectToolWindowsForSide(manager, side, preferred)
+        if (toOpen.isNotEmpty()) {
+            toOpen.forEach { it.show() }
+            // Persist state: remember exactly what we showed (ids, up to 2)
+            setState(side, isOpen = true, pinned = pinned, lastActiveToolIds = toOpen.map { it.id })
         } else {
-            log.warn("No tool window found for side=$side to open")
+            log.warn("No tool windows found for side=$side to open")
             setState(side, isOpen = false, pinned = false)
         }
     }
 
     fun close(side: IslandSide) {
         val manager = ToolWindowManager.getInstance(project)
-        // Capture currently visible tool window on this side to restore later
-        val currentVisible = toolWindowsOnSide(manager, side).firstOrNull { it.isVisible }
-        if (currentVisible != null) {
-            updateLastActiveTool(side, currentVisible.id)
+        // Capture all currently visible tool windows on this side (deterministic order)
+        val visibleIds = toolWindowsOnSide(manager, side)
+            .filter { it.isVisible }
+            .map { it.id }
+            .take(2)
+        if (visibleIds.isNotEmpty()) {
+            updateLastActiveTools(side, visibleIds)
         }
         toolWindowsOnSide(manager, side).forEach { tw ->
             if (tw.isVisible) tw.hide()
@@ -73,7 +78,7 @@ class IslandManager(private val project: Project) {
         side: IslandSide,
         isOpen: Boolean,
         pinned: Boolean,
-        lastActiveToolId: String? = null,
+        lastActiveToolIds: List<String>? = null,
         sizePx: Int? = null,
     ) {
         val prev = appState.data.islandStates[side]
@@ -81,34 +86,35 @@ class IslandManager(private val project: Project) {
             side = side,
             isOpen = isOpen,
             pinned = pinned,
-            lastActiveToolId = lastActiveToolId ?: prev?.lastActiveToolId,
+            lastActiveToolIds = lastActiveToolIds ?: prev?.lastActiveToolIds.orEmpty(),
             sizePx = sizePx ?: prev?.sizePx,
         )
     }
 
-    private fun updateLastActiveTool(side: IslandSide, toolId: String) {
+    private fun updateLastActiveTools(side: IslandSide, toolIds: List<String>) {
         val prev = appState.data.islandStates[side]
         appState.data.islandStates[side] = IslandState(
             side = side,
             isOpen = prev?.isOpen ?: false,
             pinned = prev?.pinned ?: false,
-            lastActiveToolId = toolId,
+            lastActiveToolIds = toolIds.take(2),
             sizePx = prev?.sizePx,
         )
     }
 
-    private fun selectToolWindowForSide(
+    private fun selectToolWindowsForSide(
         manager: ToolWindowManager,
         side: IslandSide,
-        preferredId: String?
-    ): ToolWindow? {
-        // Prefer preferredId if matches side and exists
-        preferredId?.let { id ->
-            val tw = manager.getToolWindow(id)
-            if (tw != null && anchorMatches(tw, side)) return tw
+        preferredIds: List<String>
+    ): List<ToolWindow> {
+        // Use preferred ids if they match the side and exist
+        val fromPreferred = preferredIds.mapNotNull { id ->
+            manager.getToolWindow(id)?.takeIf { anchorMatches(it, side) }
         }
-        // Otherwise choose first available on the side
-        return toolWindowsOnSide(manager, side).firstOrNull()
+        if (fromPreferred.isNotEmpty()) return fromPreferred.take(2)
+
+        // Otherwise choose first up to two available on the side
+        return toolWindowsOnSide(manager, side).take(2)
     }
 
     private fun hideAllOnSide(side: IslandSide) {

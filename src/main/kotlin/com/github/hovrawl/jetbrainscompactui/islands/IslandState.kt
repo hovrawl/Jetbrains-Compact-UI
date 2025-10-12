@@ -6,8 +6,7 @@ data class IslandState(
     val side: IslandSide,
     val isOpen: Boolean = false,
     val pinned: Boolean = false,
-    val lastActiveToolId: String? = null,
+    val lastActiveToolIds: List<String> = emptyList(),
     val sizePx: Int? = null,
     val updatedAt: Instant = Instant.now(),
 )
-
