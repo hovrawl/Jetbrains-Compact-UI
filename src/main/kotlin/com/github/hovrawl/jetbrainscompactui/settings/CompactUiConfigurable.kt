@@ -10,6 +10,8 @@ import com.intellij.ui.TitledSeparator
 import com.intellij.ui.components.*
 import java.awt.GridBagConstraints
 import java.awt.GridBagLayout
+import java.awt.Insets
+import java.awt.Dimension
 import javax.swing.JComponent
 import javax.swing.JSpinner
 import javax.swing.SpinnerNumberModel
@@ -41,51 +43,78 @@ class CompactUiConfigurable : Configurable {
             anchor = GridBagConstraints.WEST
             fill = GridBagConstraints.HORIZONTAL
             weightx = 1.0
+            insets = Insets(0, 0, 0, 0)
         }
 
         // Compact Mode section
         p.add(TitledSeparator("Compact Mode"), c)
         c.gridy++
+        c.insets = Insets(2, 0, 4, 0)
         p.add(enableCompactMode, c)
 
-        fun row(label: String, comp: JComponent) {
+        // Add scope checkboxes directly, slightly indented
+        fun addScopeCheckbox(cb: JBCheckBox) {
             c.gridy++
             c.gridx = 0
-            p.add(JBLabel(label), c)
-            c.gridx = 1
-            p.add(comp, c)
-            c.gridx = 0
+            c.insets = Insets(2, 12, 0, 0)
+            p.add(cb, c)
         }
+        addScopeCheckbox(hideTop)
+        addScopeCheckbox(hideNav)
+        addScopeCheckbox(hideStripes)
+        addScopeCheckbox(hideStatus)
 
-        row("Top Toolbar:", hideTop)
-        row("Navigation Bar:", hideNav)
-        row("Tool Window Stripes:", hideStripes)
-        row("Status Bar:", hideStatus)
-        row("Animation (ms):", animMs)
+        // Compact, inline animation row
+        c.gridy++
+        c.gridx = 0
+        c.insets = Insets(6, 12, 4, 0)
+        val animRow = JBPanel<JBPanel<*>>()
+        animRow.add(JBLabel("Animation (ms):"))
+        // Make spinner compact
+        val editor = JSpinner.NumberEditor(animMs, "###")
+        animMs.editor = editor
+        editor.textField.columns = 3
+        animMs.preferredSize = Dimension(64, animMs.preferredSize.height)
+        animRow.add(animMs)
+        p.add(animRow, c)
 
         // Hover section
         c.gridy++
         c.gridx = 0
+        c.insets = Insets(12, 0, 0, 0)
         p.add(TitledSeparator("Hover Behaviour"), c)
 
-        fun hoverRow(name: String, hr: HoverRow) {
+        fun hoverGroup(name: String, hr: HoverRow) {
+            // Toggle row
             c.gridy++
             c.gridx = 0
-            p.add(JBLabel("$name:"), c)
-            val rowPanel = JBPanel<JBPanel<*>>()
-            rowPanel.add(hr.enable)
-            rowPanel.add(JBLabel("Expand (ms):"))
-            rowPanel.add(hr.expand)
-            rowPanel.add(JBLabel("Collapse (ms):"))
-            rowPanel.add(hr.collapse)
-            c.gridx = 1
-            p.add(rowPanel, c)
+            c.insets = Insets(6, 0, 2, 0)
+            hr.enable.text = "Enable hover ($name)"
+            p.add(hr.enable, c)
+
+            // Nested settings panel
+            val nested = JBPanel<JBPanel<*>>()
+            nested.add(JBLabel("Expand (ms):"))
+            nested.add(hr.expand)
+            nested.add(JBLabel("Collapse (ms):"))
+            nested.add(hr.collapse)
+
+            fun updateNestedEnabled() {
+                val enabled = hr.enable.isSelected
+                listOf(hr.expand, hr.collapse).forEach { it.isEnabled = enabled }
+            }
+            hr.enable.addChangeListener { updateNestedEnabled() }
+            updateNestedEnabled()
+
             c.gridx = 0
+            c.gridy++
+            c.insets = Insets(0, 16, 4, 0) // indent nested under toggle
+            p.add(nested, c)
         }
 
-        hoverRow("Left", hoverLeft)
-        hoverRow("Right", hoverRight)
-        hoverRow("Bottom", hoverBottom)
+        hoverGroup("Left", hoverLeft)
+        hoverGroup("Right", hoverRight)
+        hoverGroup("Bottom", hoverBottom)
 
         // Initialize from state
         val s = CompactUiState.getInstance().data
