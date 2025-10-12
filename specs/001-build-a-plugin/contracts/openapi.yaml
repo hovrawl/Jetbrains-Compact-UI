@@ -73,26 +73,3 @@ paths:
               required: [press]
       responses:
         '200': { description: OK }
-  /actions/vertical-tabs/enable:
-    post:
-      summary: Enable Vertical Tabs (auto-hide horizontal tabs by default)
-      operationId: enableVerticalTabs
-      responses:
-        '200': { description: OK }
-  /actions/vertical-tabs/navigate:
-    post:
-      summary: Navigate/select/close within vertical tabs
-      operationId: verticalTabsAction
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                action: { type: string, enum: [up, down, select, close] }
-                file: { type: string }
-              required: [action]
-      responses:
-        '200': { description: OK }
-

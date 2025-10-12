@@ -24,13 +24,13 @@ This guide helps you build, install, and try the Compact UI plugin locally.
    - Compact Mode: Toggle
    - Compact Mode: Hold‑to‑Reveal (assign a key to hold)
 3. Enable hover expand (Settings > Compact UI): per‑island, set dwell/collapse delays.
-4. Toggle Vertical Tabs (View > Tool Windows > Vertical Tabs): horizontal tabs auto‑hide by default.
-5. Compact Mode: enable via the action. Hover over toolbar regions to reveal, or hold the reveal key.
+4. Compact Mode: enable via the action. Hover over toolbar regions to reveal, or hold the reveal key.
 
 ## Tips
 - Accessibility: Enable reduced motion to minimize animations.
 - Performance: Adjust hover delays if activation feels too sensitive.
 - Safety: Use the emergency toggle to exit Compact Mode instantly.
+
 # Data Model: Compact UI
 
 Date: 2025-10-12  
@@ -74,20 +74,6 @@ Rules:
 - Provide both: global toggle and hold‑to‑reveal behavior (FR-023).
 - Hidden UI must be available via hover or key within one step (SC‑008).
 
-### VerticalTabsModel
-- openFiles: array<FileRef>
-- activeFile: FileRef | null
-- order: enum { MRU, alphabetical } (default: MRU)
-- horizontalTabsHidden: boolean (default: true when feature enabled)
-
-Constraints:
-- With many files (e.g., 200), navigation latency under 200 ms (SC‑005).
-
-### FileRef
-- path: string
-- displayName: string
-- projectId: string
-
 ## State Transitions
 
 - Island.open(side, pinned=false):
@@ -95,10 +81,8 @@ Constraints:
   - If pinned=false: set isOpen=true, overlay editor; do not change pinned.
 - Island.close(side): set isOpen=false; if pinned, set pinned=false; restore editor layout.
 - CompactMode.enable()/disable(): toggle enabled; apply scope; show/hide via hover/hold‑to‑reveal as configured.
-- VerticalTabs.enable(): set horizontalTabsHidden=true by default (FR‑010), can be overridden; keep MRU ordering.
 
 ## Persistence
 
-- Use PersistentStateComponent to persist IslandPreferences, CompactModeSettings, VerticalTabsModel.
-- Per‑user by default; consider per‑project overrides for Vertical Tabs ordering.
-
+- Use PersistentStateComponent to persist IslandPreferences and CompactModeSettings.
+- Per‑user by default; consider per‑project overrides where supported by the host IDE.

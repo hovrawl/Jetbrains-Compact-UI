@@ -1,17 +1,20 @@
 <!--
 Sync Impact Report
-- Version change: (none) → 1.0.0
-- Modified principles: N/A (initial adoption)
-- Added sections: Project Identity, Principles, Governance
+- Version change: 1.0.0 → 1.0.1
+- Modified principles: None
+- Added sections: None
 - Removed sections: None
 - Templates requiring updates:
-  ⚠ .specify/templates/plan-template.md (file not found)
-  ⚠ .specify/templates/spec-template.md (file not found)
-  ⚠ .specify/templates/tasks-template.md (file not found)
-  ⚠ .specify/templates/commands/* (files not found)
+  ✅ .specify/templates/plan-template.md (no vertical-tabs coupling found)
+  ✅ .specify/templates/spec-template.md (generic; no updates needed)
+  ✅ .specify/templates/tasks-template.md (generic; no updates needed)
+  ✅ .github/prompts/* (no vertical-tabs coupling found)
 - Runtime docs updated:
-  ✅ README.md (plugin name now "Compact UI")
-  ✅ plugin.xml verified (display name is "Compact UI")
+  ✅ README.md (removed Vertical Tabs feature bullet)
+  ✅ specs/001-build-a-plugin/spec.md (removed Vertical Tabs story, FRs, entities, assumptions, SC, and mappings)
+  ✅ specs/001-build-a-plugin/plan.md (removed Vertical Tabs scope items and checks)
+  ✅ specs/001-build-a-plugin/tasks.md (removed Vertical Tabs phases/tasks and references)
+  ✅ specs/001-build-a-plugin/contracts/openapi.yaml (removed vertical-tabs endpoints)
 - Deferred TODOs: None
 -->
 
@@ -22,7 +25,7 @@ Identity
 - Plugin ID: com.github.hovrawl.jetbrainscompactui
 - Repository: https://github.com/hovrawl/Jetbrains-Compact-UI
 - Target Platforms: JetBrains IDEs (IntelliJ Platform 2023.3–2024.x)
-- Constitution Version: 1.0.0
+- Constitution Version: 1.0.1
 - Ratification Date: 2025-10-12
 - Last Amended Date: 2025-10-12
 
@@ -109,4 +112,4 @@ Ownership
 
 Audit Log
 - 2025-10-12: Constitution adopted as v1.0.0 (initial).
-
+- 2025-10-12: Amended to v1.0.1 (PATCH) — Removed "Vertical Tabs" feature from project scope; updated specs/plan/tasks/README and contracts accordingly.

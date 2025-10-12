@@ -2,7 +2,7 @@
 description: "Actionable, dependency-ordered tasks for the Compact UI plugin feature"
 ---
 
-# Tasks: Compact UI for JetBrains IDEs (Islands, Hover, Compact Mode, Vertical Tabs)
+# Tasks: Compact UI for JetBrains IDEs (Islands, Hover, Compact Mode)
 
 Input: Design docs from `D:/Hovrawl/Jetbrains-Compact-UI/specs/001-build-a-plugin/`
 Prerequisites discovered via script: FEATURE_DIR=`D:/Hovrawl/Jetbrains-Compact-UI/specs/001-build-a-plugin` | AVAILABLE_DOCS=[plan.md, spec.md, research.md, data-model.md (empty), contracts/openapi.yaml, quickstart.md (contains data model section)]
@@ -13,7 +13,7 @@ Organization: Tasks are grouped by user story to enable independent implementati
 
 Format: [ID] [P?] [Story] Description
 - [P]: Can run in parallel (different files, no dependencies)
-- [Story]: US1, US2, US3, US4
+- [Story]: US1, US2, US3
 - Include exact file paths (relative to repo root)
 
 Path Conventions (from plan.md)
@@ -35,7 +35,7 @@ Purpose: Ensure plugin project skeleton and directories align with plan.md
   - File: `src/main/resources/META-INF/plugin.xml`
   - Confirm id, name, vendor placeholders present; ensure `resources/messages/MyBundle.properties` is loaded.
 - [X] T003 Create feature package skeletons per plan
-  - Create directories under `src/main/kotlin/com/github/hovrawl/jetbrainscompactui/`: `actions/`, `islands/`, `compact/`, `verticaltabs/`, `settings/`, `util/`
+  - Create directories under `src/main/kotlin/com/github/hovrawl/jetbrainscompactui/`: `actions/`, `islands/`, `compact/`, `settings/`, `util/`
 
 ---
 
@@ -51,12 +51,9 @@ CRITICAL: Complete before any user story work begins
   - File: `.../islands/IslandPreferences.kt` (side, hoverEnabled, expandDelayMs, collapseDelayMs, defaultToolId)
 - [X] T005 [P] Define Compact Mode settings model
   - File: `src/main/kotlin/com/github/hovrawl/jetbrainscompactui/compact/CompactModeSettings.kt` (scope flags, animationMs, holdToRevealKey)
-- [X] T006 [P] Define Vertical Tabs models
-  - File: `src/main/kotlin/com/github/hovrawl/jetbrainscompactui/verticaltabs/VerticalTabsModel.kt` (openFiles, activeFile, order, horizontalTabsHidden)
-  - File: `.../verticaltabs/FileRef.kt` (path, displayName, projectId)
 - [X] T007 Implement persistent state component for all settings
   - File: `src/main/kotlin/com/github/hovrawl/jetbrainscompactui/settings/CompactUiState.kt`
-  - Create PersistentStateComponent to persist IslandPreferences (per side), CompactModeSettings, VerticalTabsModel
+  - Create PersistentStateComponent to persist IslandPreferences and CompactModeSettings
   - Register service in plugin.xml
 - [X] T008 [P] Create IslandManager (Project service)
   - File: `src/main/kotlin/com/github/hovrawl/jetbrainscompactui/islands/IslandManager.kt`
@@ -67,18 +64,15 @@ CRITICAL: Complete before any user story work begins
 - [X] T010 [P] Create CompactModeManager skeleton (App service)
   - File: `src/main/kotlin/com/github/hovrawl/jetbrainscompactui/compact/CompactModeManager.kt`
   - Provide methods: enable(), disable(), setScope(), applyAnimations(); include runtime capability guards
-- [X] T011 [P] Create Vertical Tabs ToolWindow skeleton
-  - File: `src/main/kotlin/com/github/hovrawl/jetbrainscompactui/verticaltabs/VerticalTabsToolWindowFactory.kt`
-  - Register ToolWindow id="Vertical Tabs"; content panel placeholder
 - [X] T012 Update plugin.xml for services and extensions
   - File: `src/main/resources/META-INF/plugin.xml`
-  - Register: applicationService(CompactModeManager), projectService(IslandManager), PersistentStateComponent, ToolWindowFactory, a root action group id="CompactUI.Actions"
+  - Register: applicationService(CompactModeManager), projectService(IslandManager), PersistentStateComponent, a root action group id="CompactUI.Actions"
 - [X] T013 Create Settings UI skeleton (Configurable)
   - File: `src/main/kotlin/com/github/hovrawl/jetbrainscompactui/settings/CompactUiConfigurable.kt`
   - Register in plugin.xml; expose per-island hover enable/delays and compact mode scope placeholders
 - [X] T014 [P] Add ActionIds constants
   - File: `src/main/kotlin/com/github/hovrawl/jetbrainscompactui/actions/ActionIds.kt`
-  - Provide: ToggleLeftIsland, ToggleRightIsland, ToggleBottomIsland, CompactModeToggle, CompactHoldReveal, VerticalTabsToggle (if needed)
+  - Provide: ToggleLeftIsland, ToggleRightIsland, ToggleBottomIsland, CompactModeToggle, CompactHoldReveal
 - [X] T015 [P] Platform/capability helpers and minimal logging
   - File: `src/main/kotlin/com/github/hovrawl/jetbrainscompactui/util/Platform.kt` (version guards, reduced motion check)
   - File: `src/main/kotlin/com/github/hovrawl/jetbrainscompactui/util/Log.kt`
@@ -158,29 +152,6 @@ Implementation Tasks
   - Persist via `CompactUiState`; expose hideTopToolbar, hideNavBar, hideToolWindowStripes, hideStatusBar, animationMs
 - [ ] T031 [US3] Respect reduced motion; emergency access discoverability
 
-Checkpoint: US3 independently functional with toggle and hold-to-reveal; scope configurable; degrades gracefully.
-
----
-
-## Phase 6: User Story 4 — Vertical Tabs tool window (Priority: P4)
-
-Goal: Provide a dedicated vertical tabs tool window with MRU ordering, full keyboard navigation, and optional auto-hide of horizontal tabs
-
-Independent Test: With only vertical tabs enabled, horizontal tabs auto-hide by default, open files are listed vertically with MRU ordering, and full keyboard navigation works.
-
-Implementation Tasks
-
-- [X] T032 [US4] Implement Vertical Tabs UI and model wiring
-  - File: `src/main/kotlin/com/github/hovrawl/jetbrainscompactui/verticaltabs/VerticalTabsToolWindowFactory.kt`
-  - Build panel with JBList (or similar); populate from FileEditorManager; highlight active; maintain MRU order
-- [X] T033 [P] [US4] Implement keyboard navigation and actions
-  - File: `src/main/kotlin/com/github/hovrawl/jetbrainscompactui/verticaltabs/VerticalTabsActions.kt`
-  - Actions: up, down, select, close; connect to editor
-- [X] T034 [US4] Auto-hide horizontal editor tabs by default with override
-  - Files: `.../verticaltabs/VerticalTabsToolWindowFactory.kt`, `.../settings/CompactUiState.kt`
-  - On enable, hide horizontal tabs (UISettings); setting allows re-enabling
-- [ ] T035 [US4] Persist Vertical Tabs preferences and performance tuning
-
 ---
 
 ## Phase N: Polish & Cross-Cutting Concerns
@@ -209,7 +180,6 @@ Purpose: Improvements across all stories
 - US1: POST /actions/islands/toggle → ToggleLeft/Right/BottomIsland actions via IslandManager
 - US2: POST /actions/islands/hover → HoverController enter/leave handling
 - US3: POST /actions/compact/toggle, POST /actions/compact/hold-reveal → CompactModeToggleAction, HoldToRevealDispatcher
-- US4: POST /actions/vertical-tabs/enable, POST /actions/vertical-tabs/navigate → Vertical Tabs enable/hide behavior and navigation actions
 
 ---
 
@@ -218,14 +188,13 @@ Purpose: Improvements across all stories
 Phase Dependencies
 - Setup (Phase 1): No dependencies — start immediately
 - Foundational (Phase 2): Depends on Setup completion — BLOCKS all user stories
-- User Stories (Phases 3–6): Depend on Foundational — may proceed in parallel or in priority order (P1 → P2 → P3 → P4)
+- User Stories (Phases 3–5): Depend on Foundational — may proceed in parallel or in priority order (P1 → P2 → P3)
 - Polish (Final): Depends on desired user stories being complete
 
 User Story Dependencies
 - US1 (P1): No dependency on other stories (depends on Phase 2). Provides IslandManager needed by US2 integration.
 - US2 (P2): Depends on IslandManager from US1 only for integration points, but can use skeleton from Phase 2 to develop independently. Deliver hover-only mode without toggles if needed.
 - US3 (P3): Independent (CompactModeManager is app-level)
-- US4 (P4): Independent; relies on ToolWindowFactory skeleton from Phase 2
 
 Within Each User Story
 - Models → Services → Actions/UI → Integration
@@ -236,17 +205,15 @@ Within Each User Story
 
 ## Parallel Opportunities
 
-- Phase 2: T004–T006 (models) can run in parallel; T008–T011 (service skeletons) can run in parallel; T014–T015 can run in parallel
+- Phase 2: T004–T005 (models) can run in parallel; T008–T010 (service skeletons) can run in parallel; T014–T015 can run in parallel
 - US1: T017 and T018 in parallel; T022 i18n can be parallel to T020 after action ids are fixed
-- US2: T023 (behavior) and T025 (settings UI) can proceed in parallel; integrate at T024
+- US2: T023 and T025 in parallel; then T024 integrates hover with IslandManager
 - US3: T028 and T029 can proceed in parallel; T027 integrates them
-- US4: T033 can proceed in parallel with T032; T034 integrates
 
 Parallel Execution Examples
 - US1: Run T017 and T018 together while T016 is under review; follow with T019–T021
 - US2: Run T023 and T025 in parallel; then T024 integrates hover with IslandManager
 - US3: Run T028 and T029 in parallel; then connect via T027/T030
-- US4: Run T033 in parallel with T032; finalize with T034–T035
 
 ---
 
@@ -262,21 +229,3 @@ Incremental Delivery
 1. Foundation ready → Deliver US1 (MVP)
 2. Add US2 (hover) → Validate independently
 3. Add US3 (Compact Mode) → Validate independently
-4. Add US4 (Vertical Tabs) → Validate independently
-
----
-
-## Independent Test Criteria (per story)
-
-- US1: Actions toggle islands as a unit; reflow when pinned; auto-close other pinned island on same side; actions visible in Keymap without default shortcuts
-- US2: Hover dwell expands island over editor with no layout shift; collapse after delay; editor focus/caret preserved; reduced motion respected
-- US3: Compact Mode hides scoped toolbars by default; hover reveals targeted areas; global toggle and hold-to-reveal work; reduced motion disables animations
-- US4: Vertical Tabs lists open files with MRU order; horizontal tabs auto-hide by default (override available); keyboard navigation (up/down/select/close) fully functional
-
----
-
-## Notes
-
-- Accessibility and performance targets: Begin expansion ≤150 ms; animations ≤200 ms; MRU navigation latency ≤200 ms (with ~200 files)
-- Degrade gracefully where APIs are limited; prefer public/stable APIs and guard versions
-- Minimal logging by default; provide actionable error messages

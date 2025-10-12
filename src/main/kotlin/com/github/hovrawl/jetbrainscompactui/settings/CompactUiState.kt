@@ -9,7 +9,6 @@ import com.github.hovrawl.jetbrainscompactui.compact.CompactModeSettings
 import com.github.hovrawl.jetbrainscompactui.islands.IslandPreferences
 import com.github.hovrawl.jetbrainscompactui.islands.IslandSide
 import com.github.hovrawl.jetbrainscompactui.islands.IslandState
-import com.github.hovrawl.jetbrainscompactui.verticaltabs.VerticalTabsModel
 import com.intellij.util.xmlb.annotations.Transient
 
 @State(name = "CompactUiState", storages = [Storage("compact-ui.xml")])
@@ -29,7 +28,6 @@ class CompactUiState : PersistentStateComponent<CompactUiState.State> {
             IslandSide.BOTTOM to IslandState(IslandSide.BOTTOM),
         ),
         var compactMode: CompactModeSettings = CompactModeSettings(),
-        var verticalTabs: VerticalTabsModel = VerticalTabsModel(),
     )
 
     private var myState: State = State()

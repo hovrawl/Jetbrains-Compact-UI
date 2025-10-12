@@ -13,9 +13,6 @@
         <toolWindow factoryClass="com.github.hovrawl.jetbrainscompactui.toolWindow.MyToolWindowFactory" id="MyToolWindow"/>
         <postStartupActivity implementation="com.github.hovrawl.jetbrainscompactui.startup.MyProjectActivity" />
 
-        <!-- New registrations (services are annotated and not declared here) -->
-        <toolWindow id="Vertical Tabs" factoryClass="com.github.hovrawl.jetbrainscompactui.verticaltabs.VerticalTabsToolWindowFactory"/>
-
         <!-- Settings UI -->
         <applicationConfigurable instance="com.github.hovrawl.jetbrainscompactui.settings.CompactUiConfigurable" id="com.github.hovrawl.jetbrainscompactui.settings" displayName="Compact UI" />
     </extensions>

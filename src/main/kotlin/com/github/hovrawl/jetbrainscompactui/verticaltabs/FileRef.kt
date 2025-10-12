@@ -1,8 +1,5 @@
 package com.github.hovrawl.jetbrainscompactui.verticaltabs
 
-data class FileRef(
-    val path: String,
-    val displayName: String,
-    val projectId: String,
-)
-
+/**
+ * Removed: FileRef (feature de-scoped on 2025-10-12).
+ */

@@ -1,4 +1,4 @@
-# Specification Quality Checklist: Compact UI for JetBrains IDEs (Islands, Hover, Compact Mode, Vertical Tabs)
+# Specification Quality Checklist: Compact UI for JetBrains IDEs (Islands, Hover, Compact Mode)
 
 **Purpose**: Validate specification completeness and quality before proceeding to planning
 **Created**: 2025-10-12
@@ -32,4 +32,3 @@
 ## Notes
 
 All checklist items PASS. The specification includes prioritized user stories with acceptance scenarios, explicit edge cases, assumptions, dependencies, functional requirements, key entities, and measurable success criteria. Ready for `/speckit.plan`.
-

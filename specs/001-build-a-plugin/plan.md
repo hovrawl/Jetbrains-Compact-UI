@@ -1,4 +1,4 @@
-# Implementation Plan: Compact UI for JetBrains IDEs (Islands, Hover, Compact Mode, Vertical Tabs)
+# Implementation Plan: Compact UI for JetBrains IDEs (Islands, Hover, Compact Mode)
 
 **Branch**: `001-build-a-plugin` | **Date**: 2025-10-12 | **Spec**: ../001-build-a-plugin/spec.md  
 **Input**: Feature specification from `/specs/001-build-a-plugin/spec.md`
@@ -11,7 +11,6 @@ Deliver a Compact UI plugin that unifies side/bottom panes and their tool window
 - Keyboard toggle actions per island (left/right/bottom) that open/close as a single unit and restore prior state.
 - Optional hover‑to‑expand/collapse behavior (overlay when floating; reflow when pinned) with configurable delays and no focus theft.
 - Global Compact Mode that hides all toolbars by default (incl. status bar), reveals on hover, with both global toggle and hold‑to‑reveal emergency access; fully user‑customizable scope.
-- Vertical Tabs tool window that auto‑hides horizontal editor tabs by default, supports MRU ordering, and full keyboard navigation.
 
 ## Technical Context
 
@@ -23,7 +22,7 @@ Deliver a Compact UI plugin that unifies side/bottom panes and their tool window
 **Project Type**: Single IntelliJ Platform plugin project (Gradle + Kotlin DSL)  
 **Performance Goals**: 60 fps animations; hover expansion start ≤150 ms; completion ≤200 ms; reflow ≤200 ms  
 **Constraints**: No EDT blocking; accessibility compliance (reduced motion, high contrast); minimal logging; graceful degradation of unavailable APIs  
-**Scale/Scope**: N/A (desktop UI plugin); vertical tabs must remain responsive with ~200 open files
+**Scale/Scope**: N/A (desktop UI plugin)
 
 ## Constitution Check
 
@@ -38,7 +37,6 @@ Gate assessment against `.specify/memory/constitution.md`:
 - Configurability and Safe Defaults: PASS (customizable scopes; emergency toggle)
 - Privacy/Telemetry: PASS (none by default)
 - Reliability and Safety Nets: PASS (defensive handling; minimal logging)
-- Vertical Tabs First‑Class: PASS (MRU, keyboardable; hide editor tabs)
 - Quality/Testing/Release: PASS (unit/UI tests planned; metrics captured)
 - UX Consistency/Theming: PASS (platform theming)
 

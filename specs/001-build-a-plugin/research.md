@@ -24,12 +24,6 @@ This document consolidates key decisions, rationale, and alternatives considered
 - Rationale: Maximizes space savings with safe recovery and discoverability; configurable scope fits diverse preferences.
 - Alternatives: Hide fewer bars (safer default) — rejected per owner guidance; No hold‑to‑reveal — rejected due to discoverability.
 
-## Vertical Tabs
-
-- Decision: Provide a Vertical Tabs tool window with MRU ordering, full keyboard navigation, and auto‑hide of horizontal tabs by default (user override).
-- Rationale: Improves usability at scale and on wide monitors; reduces horizontal clutter.
-- Alternatives: Keep both visible always — rejected (space waste by default).
-
 ## Pinned Island Concurrency (Per-Side)
 
 - Decision: Only one pinned island per side; opening one auto‑closes the other on the same side; other sides remain independent.
@@ -40,8 +34,8 @@ This document consolidates key decisions, rationale, and alternatives considered
 
 - Decision:
   - Tool windows: ToolWindowManager/ToolWindow APIs for open/close, active tool tracking, and sizing.
-  - Actions and keybindings: ActionManager + AnAction for toggle/compact/vertical tabs control; Keymap customization left to users.
-  - State persistence: PersistentStateComponent for IslandPreferences, CompactModeSettings, VerticalTabsModel.
+  - Actions and keybindings: ActionManager + AnAction for toggle/compact control; Keymap customization left to users.
+  - State persistence: PersistentStateComponent for IslandPreferences and CompactModeSettings.
   - Hover detection and timers: Mouse listeners with Swing Timer/Alarm; ensure no EDT blocking and cancel on mouse out.
   - Accessibility: Respect IDE settings (reduced motion, high contrast); minimize animations accordingly; ensure keyboard alternatives exist.
   - Toolbar visibility: Interact with IDE root pane/toolbar components via supported APIs; guard with runtime capability checks and degrade gracefully where not supported.
@@ -56,7 +50,6 @@ This document consolidates key decisions, rationale, and alternatives considered
 
 ## Testing Approach
 
-- Decision: Unit tests for model/state logic; UI tests for toggle/hover/compact mode/vertical tabs; manual test plan per IDE version/theme.
+- Decision: Unit tests for model/state logic; UI tests for toggle/hover/compact mode; manual test plan per IDE version/theme.
 - Rationale: Confidence across releases; covers core behaviors per constitution.
 - Alternatives: Manual-only — rejected.
-

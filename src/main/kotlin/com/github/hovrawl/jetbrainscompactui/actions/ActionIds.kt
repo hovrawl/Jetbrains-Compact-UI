@@ -9,6 +9,4 @@ object ActionIds {
 
     const val COMPACT_MODE_TOGGLE = "CompactUI.CompactModeToggle"
     const val COMPACT_MODE_HOLD_REVEAL = "CompactUI.CompactMode.HoldReveal"
-
-    const val VERTICAL_TABS_TOGGLE = "CompactUI.VerticalTabs.Toggle"
 }
