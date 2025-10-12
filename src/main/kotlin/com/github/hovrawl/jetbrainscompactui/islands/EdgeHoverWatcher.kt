@@ -5,12 +5,17 @@ import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
 import com.intellij.openapi.diagnostic.Logger
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.wm.ToolWindowAnchor
+import com.intellij.openapi.wm.ToolWindowManager
 import com.intellij.openapi.wm.WindowManager
 import java.awt.AWTEvent
 import java.awt.MouseInfo
+import java.awt.Rectangle
 import java.awt.Toolkit
 import java.awt.event.AWTEventListener
 import java.awt.event.MouseEvent
+import kotlin.math.max
+import kotlin.math.min
 
 @Service(Service.Level.PROJECT)
 class EdgeHoverWatcher(private val project: Project) : Disposable {
@@ -48,12 +53,21 @@ class EdgeHoverWatcher(private val project: Project) : Disposable {
         val height = frame.height
         val width = frame.width
 
-        val threshold = stripeHoverThresholdPx()
+        val stripesVisible = areStripesVisible()
+        val edgePx = 6
+        val leftStripePx = if (stripesVisible) 48 else edgePx
+        val rightStripePx = if (stripesVisible) 48 else edgePx
+        val bottomStripePx = if (stripesVisible) 36 else edgePx
+
+        // Detect if pointer is inside any visible tool window area on each side
+        val inLeftTool = isPointerInOpenToolArea(IslandSide.LEFT, x, y, frameLoc, frame.height)
+        val inRightTool = isPointerInOpenToolArea(IslandSide.RIGHT, x, y, frameLoc, frame.height)
+        val inBottomTool = isPointerInOpenToolArea(IslandSide.BOTTOM, x, y, frameLoc, frame.height)
 
         val nowInside = mutableSetOf<IslandSide>()
-        if (x in 0..threshold) nowInside += IslandSide.LEFT
-        if (x in (width - threshold)..width) nowInside += IslandSide.RIGHT
-        if (y in (height - threshold)..height) nowInside += IslandSide.BOTTOM
+        if (inLeftTool || x in 0..leftStripePx) nowInside += IslandSide.LEFT
+        if (inRightTool || x in (width - rightStripePx)..width) nowInside += IslandSide.RIGHT
+        if (inBottomTool || y in (height - bottomStripePx)..height) nowInside += IslandSide.BOTTOM
 
         // Enter newly entered sides
         (nowInside - inside).forEach { side ->
@@ -66,9 +80,52 @@ class EdgeHoverWatcher(private val project: Project) : Disposable {
         inside.clear(); inside.addAll(nowInside)
     }
 
-    private fun stripeHoverThresholdPx(): Int {
-        // If tool window stripes are visible, widen hover zone to approx. stripe size
-        return if (areStripesVisible()) 48 else 6
+    private fun isPointerInOpenToolArea(
+        side: IslandSide,
+        pointerXInFrame: Int,
+        pointerYInFrame: Int,
+        frameLocOnScreen: java.awt.Point,
+        frameHeight: Int,
+    ): Boolean {
+        return try {
+            val manager = ToolWindowManager.getInstance(project)
+            val rects = manager.toolWindowIds.asSequence()
+                .mapNotNull { id -> manager.getToolWindow(id) }
+                .filter { tw ->
+                    tw.isVisible && when (side) {
+                        IslandSide.LEFT -> tw.anchor == ToolWindowAnchor.LEFT
+                        IslandSide.RIGHT -> tw.anchor == ToolWindowAnchor.RIGHT
+                        IslandSide.BOTTOM -> tw.anchor == ToolWindowAnchor.BOTTOM
+                    }
+                }
+                .flatMap { tw ->
+                    val cm = tw.contentManager
+                    cm.contents.asSequence()
+                        .mapNotNull { it?.component }
+                        .filter { it.isShowing && it.isVisible }
+                        .mapNotNull { comp ->
+                            try {
+                                val compLoc = comp.locationOnScreen
+                                // Convert to frame coordinates
+                                val fx = compLoc.x - frameLocOnScreen.x
+                                val fy = compLoc.y - frameLocOnScreen.y
+                                // Expand upwards to include the tool window header area (approx 36px)
+                                val header = 36
+                                val rx = fx
+                                val ry = max(0, fy - header)
+                                val rwidth = comp.width
+                                val rheight = min(frameHeight - ry, comp.height + header)
+                                Rectangle(rx, ry, rwidth, rheight)
+                            } catch (_: Throwable) {
+                                null
+                            }
+                        }
+                }
+                .toList()
+            rects.any { r -> r.contains(pointerXInFrame, pointerYInFrame) }
+        } catch (_: Throwable) {
+            false
+        }
     }
 
     private fun areStripesVisible(): Boolean {
