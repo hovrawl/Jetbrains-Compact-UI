@@ -5,6 +5,7 @@ data class CompactModeSettings(
     var scope: Scope = Scope(),
     var animationMs: Int = 150,
     var holdToRevealKey: String? = null,
+    var edgePaddingPx: Int = 6,
 ) {
     data class Scope(
         var hideTopToolbar: Boolean = true,

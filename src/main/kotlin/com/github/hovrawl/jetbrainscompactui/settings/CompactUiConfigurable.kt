@@ -14,6 +14,7 @@ import java.awt.GridBagConstraints
 import java.awt.GridBagLayout
 import java.awt.Dimension
 import javax.swing.*
+import javax.swing.SpinnerNumberModel
 
 class CompactUiConfigurable : Configurable {
     private var panel: JBPanel<*>? = null
@@ -25,6 +26,7 @@ class CompactUiConfigurable : Configurable {
     private val hideStripes = JBCheckBox("Hide Tool Window Stripes", true)
     private val hideStatus = JBCheckBox("Hide Status Bar", true)
     private val animMs = JSpinner(SpinnerNumberModel(150, 0, 1000, 10))
+    private val edgePadPx = JSpinner(SpinnerNumberModel(6, 4, 48, 1))
 
     // Per-island hover settings section
     private data class HoverRow(val enable: JBCheckBox, val type: JComboBox<HoverType>, val expand: JSpinner, val collapse: JSpinner)
@@ -63,19 +65,28 @@ class CompactUiConfigurable : Configurable {
         addScopeCheckbox(hideStripes)
         addScopeCheckbox(hideStatus)
 
-        // Compact, inline animation row
-        c.gridy++
-        c.gridx = 0
-        c.insets = JBUI.insets(6, 12, 4, 0)
-        val animRow = JBPanel<JBPanel<*>>()
-        animRow.add(JBLabel("Animation (ms):"))
-        // Make spinner compact
-        val editor = JSpinner.NumberEditor(animMs, "###")
-        animMs.editor = editor
-        editor.textField.columns = 3
+        // Compact, inline rows
+        fun addInlineRow(label: String, comp: JComponent) {
+            c.gridy++
+            c.gridx = 0
+            c.insets = JBUI.insets(6, 12, 4, 0)
+            val row = JBPanel<JBPanel<*>>()
+            row.add(JBLabel(label))
+            row.add(comp)
+            p.add(row, c)
+        }
+        // Animation row
+        val animEditor = JSpinner.NumberEditor(animMs, "###")
+        animMs.editor = animEditor
+        animEditor.textField.columns = 3
         animMs.preferredSize = Dimension(64, animMs.preferredSize.height)
-        animRow.add(animMs)
-        p.add(animRow, c)
+        addInlineRow("Animation (ms):", animMs)
+        // Edge padding row
+        val padEditor = JSpinner.NumberEditor(edgePadPx, "##")
+        edgePadPx.editor = padEditor
+        padEditor.textField.columns = 2
+        edgePadPx.preferredSize = Dimension(56, edgePadPx.preferredSize.height)
+        addInlineRow("Edge padding (px):", edgePadPx)
 
         // Hover section
         c.gridy++
@@ -137,10 +148,11 @@ class CompactUiConfigurable : Configurable {
         hideStripes.isSelected = s.compactMode.scope.hideToolWindowStripes
         hideStatus.isSelected = s.compactMode.scope.hideStatusBar
         (animMs.model as SpinnerNumberModel).value = s.compactMode.animationMs
+        (edgePadPx.model as SpinnerNumberModel).value = s.compactMode.edgePaddingPx
 
         fun updateScopeEnablement() {
             val enabled = enableCompactMode.isSelected
-            listOf(hideTop, hideNav, hideStripes, hideStatus, animMs).forEach { it.isEnabled = enabled }
+            listOf(hideTop, hideNav, hideStripes, hideStatus, animMs, edgePadPx).forEach { it.isEnabled = enabled }
         }
         enableCompactMode.addChangeListener { updateScopeEnablement() }
         updateScopeEnablement()
@@ -166,7 +178,8 @@ class CompactUiConfigurable : Configurable {
                 hideNav.isSelected != s.compactMode.scope.hideNavBar ||
                 hideStripes.isSelected != s.compactMode.scope.hideToolWindowStripes ||
                 hideStatus.isSelected != s.compactMode.scope.hideStatusBar ||
-                (animMs.model as SpinnerNumberModel).number.toInt() != s.compactMode.animationMs
+                (animMs.model as SpinnerNumberModel).number.toInt() != s.compactMode.animationMs ||
+                (edgePadPx.model as SpinnerNumberModel).number.toInt() != s.compactMode.edgePaddingPx
     }
 
     override fun apply() {
@@ -196,11 +209,13 @@ class CompactUiConfigurable : Configurable {
         )
         val reducedMotion = com.github.hovrawl.jetbrainscompactui.util.Platform.isReducedMotionEnabled()
         val animation = (animMs.model as SpinnerNumberModel).number.toInt().let { if (reducedMotion) 0 else it }
+        val edgePad = (edgePadPx.model as SpinnerNumberModel).number.toInt().coerceIn(0, 48)
 
         // Apply to runtime manager and persist
         val mgr = service<CompactModeManager>()
         mgr.setScope(scope)
         mgr.applyAnimations(animation)
+        mgr.applyEdgePadding(edgePad)
         if (enableCompactMode.isSelected) mgr.enable() else mgr.disable()
 
         // Persist settings snapshot from manager

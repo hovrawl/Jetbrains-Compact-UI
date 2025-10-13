@@ -23,6 +23,7 @@ class MyProjectActivity : ProjectActivity {
         val persisted = CompactUiState.getInstance().data.compactMode
         appMgr.setScope(persisted.scope)
         appMgr.applyAnimations(persisted.animationMs)
+        appMgr.applyEdgePadding(persisted.edgePaddingPx)
         if (persisted.enabled) appMgr.enable() else appMgr.disable()
 
         // Ensure hold-to-reveal dispatcher is installed
