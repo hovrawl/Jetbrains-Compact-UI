@@ -51,17 +51,22 @@ class IslandManager(private val project: Project) {
         if (toOpen.isNotEmpty()) {
             val focusOwner = if (!pinned || transientPinned) KeyboardFocusManager.getCurrentKeyboardFocusManager().focusOwner else null
 
-            // Snapshot previous view mode BEFORE show(), as show() may force a default
+            // Snapshot previous view mode BEFORE any changes (including show()), as show() may force a default
             toOpen.forEach { tw ->
                 if (hoverType != null && !prevView.containsKey(tw.id)) {
                     prevView[tw.id] = PrevViewState(typeEnum = getType(tw), autoHide = getAutoHide(tw))
                 }
             }
 
-            // Show first; platform may reset the mode here
+            // Pre-apply desired hover view mode so the first show() uses it and avoids flicker
+            if (hoverType != null) {
+                toOpen.forEach { tw -> applyHoverViewMode(tw, hoverType) }
+            }
+
+            // Show after view mode has been set to minimize open-close-open flashes
             toOpen.forEach { it.show() }
 
-            // Then enforce desired hover view mode (Slide/Push) on EDT after show()
+            // Then enforce desired hover view mode (Slide/Push) on EDT after show() to win races
             if (hoverType != null) {
                 val windows = toOpen.toList()
                 SwingUtilities.invokeLater {

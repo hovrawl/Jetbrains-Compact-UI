@@ -51,13 +51,6 @@ class HoverController(private val project: Project) {
                         islands.open(side, pinned = false, transientPinned = false, hoverType = HoverType.SLIDE)
                         // Suppress leave briefly to let the UI attach and our edge watcher pick up rectangles
                         suppressLeaveUntil[side] = now() + 260L
-                        // Re-check visibility shortly after; if not open while we still intend to be, reopen once
-                        alarm.addRequest({
-                            if (p.enter && !p.leave && !islands.isOpen(side)) {
-                                islands.open(side, pinned = false, transientPinned = false, hoverType = HoverType.SLIDE)
-                                suppressLeaveUntil[side] = now() + 200L
-                            }
-                        }, 160)
                     }
                     HoverType.PUSH -> {
                         islands.open(side, pinned = true, transientPinned = true, hoverType = HoverType.PUSH)
