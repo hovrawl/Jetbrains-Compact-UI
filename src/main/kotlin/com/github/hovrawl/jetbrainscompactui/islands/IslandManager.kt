@@ -21,6 +21,24 @@ class IslandManager(private val project: Project) {
     private data class PrevViewState(val typeEnum: Any?, val autoHide: Boolean?)
     private val prevView: MutableMap<String, PrevViewState> = mutableMapOf()
 
+    // Track which tool window we opened via hover on each side (SLIDE mode)
+    private val hoverOwned: MutableMap<IslandSide, String?> = mutableMapOf(
+        IslandSide.LEFT to null,
+        IslandSide.RIGHT to null,
+        IslandSide.BOTTOM to null,
+    )
+
+    // Short suppression to avoid closing during manual switching between tools on the same side
+    private val suppressCloseUntil: MutableMap<IslandSide, Long> = mutableMapOf(
+        IslandSide.LEFT to 0L,
+        IslandSide.RIGHT to 0L,
+        IslandSide.BOTTOM to 0L,
+    )
+
+    private fun now() = System.currentTimeMillis()
+
+    fun shouldSuppressClose(side: IslandSide): Boolean = (suppressCloseUntil[side] ?: 0L) > now()
+
     fun toggle(side: IslandSide, pinned: Boolean = true) {
         val manager = ToolWindowManager.getInstance(project)
         val anyVisible = toolWindowsOnSide(manager, side).any { it.isVisible }
@@ -47,9 +65,17 @@ class IslandManager(private val project: Project) {
             ?: prefs.defaultToolId?.let { listOf(it) }
             ?: emptyList()
 
-        val toOpen = selectToolWindowsForSide(manager, side, preferred)
+        val candidates = selectToolWindowsForSide(manager, side, preferred)
+        // In SLIDE mode, only open one tool window to avoid overlapping overlays
+        val toOpen = if (hoverType == HoverType.SLIDE) candidates.take(1) else candidates
         if (toOpen.isNotEmpty()) {
             val focusOwner = if (!pinned || transientPinned) KeyboardFocusManager.getCurrentKeyboardFocusManager().focusOwner else null
+
+            // If SLIDE, hide any other visible tool windows on this side first to avoid stacking under/over
+            if (hoverType == HoverType.SLIDE) {
+                val keepIds = toOpen.map { it.id }.toSet()
+                hideOthersOnSideRestoringView(side, keepIds)
+            }
 
             // Snapshot previous view mode BEFORE any changes (including show()), as show() may force a default
             toOpen.forEach { tw ->
@@ -66,19 +92,31 @@ class IslandManager(private val project: Project) {
             // Show after view mode has been set to minimize open-close-open flashes
             toOpen.forEach { it.show() }
 
+            // Mark hover-owned if this was a hover SLIDE open (unpinned)
+            if (hoverType == HoverType.SLIDE && !pinned) {
+                hoverOwned[side] = toOpen.firstOrNull()?.id
+            }
+
             // Then enforce desired hover view mode (Slide/Push) on EDT after show() to win races
             if (hoverType != null) {
                 val windows = toOpen.toList()
                 SwingUtilities.invokeLater {
-                    windows.forEach { tw -> applyHoverViewMode(tw, hoverType) }
-                }
-                if (hoverType == HoverType.SLIDE) {
-                    // Re-apply SLIDE shortly after to win any race with platform animation resets
-                    val timer = javax.swing.Timer(120) {
-                        windows.forEach { tw -> applyHoverViewMode(tw, hoverType) }
+                    windows.forEach { tw ->
+                        // Only re-apply if still visible and still the current hover-owned on this side (for SLIDE)
+                        if (hoverType == HoverType.SLIDE) {
+                            val twSide = when (tw.anchor) {
+                                com.intellij.openapi.wm.ToolWindowAnchor.LEFT -> IslandSide.LEFT
+                                com.intellij.openapi.wm.ToolWindowAnchor.RIGHT -> IslandSide.RIGHT
+                                com.intellij.openapi.wm.ToolWindowAnchor.BOTTOM -> IslandSide.BOTTOM
+                                else -> null
+                            }
+                            if (twSide != null && hoverOwned[twSide] == tw.id && tw.isVisible) {
+                                applyHoverViewMode(tw, hoverType)
+                            }
+                        } else {
+                            applyHoverViewMode(tw, hoverType)
+                        }
                     }
-                    timer.isRepeats = false
-                    timer.start()
                 }
             }
 
@@ -110,6 +148,52 @@ class IslandManager(private val project: Project) {
 
         toolWindowsOnSide(manager, side).forEach { tw -> if (tw.isVisible) tw.hide() }
         setState(side, isOpen = false, pinned = false)
+        // Clear hover-owned marker for this side
+        hoverOwned[side] = null
+    }
+
+    // Called when a tool window is shown (possibly manually by the user). If a different hover-opened
+    // sliding window exists on the same side, make the newly shown tool the owner and hide others.
+    fun onToolWindowShown(tw: ToolWindow) {
+        try {
+            val side = when (tw.anchor) {
+                com.intellij.openapi.wm.ToolWindowAnchor.LEFT -> IslandSide.LEFT
+                com.intellij.openapi.wm.ToolWindowAnchor.RIGHT -> IslandSide.RIGHT
+                com.intellij.openapi.wm.ToolWindowAnchor.BOTTOM -> IslandSide.BOTTOM
+                else -> return
+            }
+            val prefs = appState.data.islands[side]?.validated() ?: return
+            // Always record the newly shown tool as the most recent for this side
+            updateLastActiveTools(side, listOf(tw.id))
+
+            if (prefs.hoverType == HoverType.SLIDE) {
+                // Suppress hover-close for a short window to avoid collapsing during manual switching
+                suppressCloseUntil[side] = now() + 500L
+            }
+
+            if (prefs.hoverType != HoverType.SLIDE) return
+
+            // Transfer ownership to whatever is now shown
+            hoverOwned[side] = tw.id
+
+            // After the new tool is visible, hide any other visible tools on this side to avoid stacking
+            SwingUtilities.invokeLater {
+                val manager = ToolWindowManager.getInstance(project)
+                val keep = setOf(tw.id)
+                toolWindowsOnSide(manager, side).forEach { other ->
+                    if (other.id !in keep && other.isVisible) {
+                        // Restore view for the other if we modified it, then hide
+                        prevView.remove(other.id)?.let { prev ->
+                            try { prev.typeEnum?.let { setType(other, it) } } catch (_: Throwable) {}
+                            try { prev.autoHide?.let { setAutoHide(other, it) } } catch (_: Throwable) {}
+                        }
+                        other.hide()
+                    }
+                }
+            }
+        } catch (_: Throwable) {
+            // ignore safety
+        }
     }
 
     fun isOpen(side: IslandSide): Boolean {
@@ -158,6 +242,20 @@ class IslandManager(private val project: Project) {
     private fun hideAllOnSide(side: IslandSide) {
         val manager = ToolWindowManager.getInstance(project)
         toolWindowsOnSide(manager, side).forEach { tw -> if (tw.isVisible) tw.hide() }
+    }
+
+    private fun hideOthersOnSideRestoringView(side: IslandSide, keepIds: Set<String>) {
+        val manager = ToolWindowManager.getInstance(project)
+        toolWindowsOnSide(manager, side).forEach { tw ->
+            if (tw.isVisible && !keepIds.contains(tw.id)) {
+                // Restore view mode for this tool window before hiding
+                prevView.remove(tw.id)?.let { prev ->
+                    try { prev.typeEnum?.let { setType(tw, it) } } catch (_: Throwable) {}
+                    try { prev.autoHide?.let { setAutoHide(tw, it) } } catch (_: Throwable) {}
+                }
+                tw.hide()
+            }
+        }
     }
 
     // --- View mode helpers ---

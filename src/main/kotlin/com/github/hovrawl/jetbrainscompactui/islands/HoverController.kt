@@ -68,6 +68,8 @@ class HoverController(private val project: Project) {
         // If we just opened, ignore transient leave flicker
         val until = suppressLeaveUntil[side] ?: 0L
         if (now() < until) return
+        // If the island manager indicates a manual switch is underway, suppress close briefly
+        if (islands.shouldSuppressClose(side)) return
         val delay = if (Platform.isReducedMotionEnabled()) 0 else prefs.collapseDelayMs
         val p = pending.getOrPut(side) { Pending() }
         p.leave = true

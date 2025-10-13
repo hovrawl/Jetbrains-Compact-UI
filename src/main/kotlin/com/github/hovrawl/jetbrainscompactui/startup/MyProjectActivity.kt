@@ -3,6 +3,7 @@ package com.github.hovrawl.jetbrainscompactui.startup
 import com.github.hovrawl.jetbrainscompactui.compact.CompactModeManager
 import com.github.hovrawl.jetbrainscompactui.compact.HoldToRevealDispatcher
 import com.github.hovrawl.jetbrainscompactui.islands.EdgeHoverWatcher
+import com.github.hovrawl.jetbrainscompactui.islands.ToolWindowEventsSubscriber
 import com.github.hovrawl.jetbrainscompactui.settings.CompactUiState
 import com.intellij.openapi.components.service
 import com.intellij.openapi.diagnostic.thisLogger
@@ -14,6 +15,8 @@ class MyProjectActivity : ProjectActivity {
     override suspend fun execute(project: Project) {
         // Initialize hover edge watcher for this project
         project.service<EdgeHoverWatcher>()
+        // Subscribe to tool window events to reconcile manual vs. hover-opened windows
+        project.service<ToolWindowEventsSubscriber>()
 
         // Apply persisted Compact Mode settings to runtime manager
         val appMgr = service<CompactModeManager>()
