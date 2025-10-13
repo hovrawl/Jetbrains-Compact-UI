@@ -98,11 +98,17 @@ class CompactModeManager : Disposable {
         hoverTopActive = false
         hoverBottomActive = false
         holdActive = false
-        // Restore borders first
+        hoverLeftStripeActive = false
+        hoverRightStripeActive = false
+        hoverBottomStripeActive = false
+        // Restore borders first (EDT)
         clearFramePadding()
-        if (!restoreOriginal()) {
-            applyScope(hide = false)
-        }
+        // Restore original UI visibility; then force-show as a safety net
+        restoreOriginal()
+        // Regardless of snapshot result, force-show all UI bars to win races and scope mismatches
+        forceShowAllUiBars()
+        // Schedule a delayed reapply to handle lagging UISettings listeners
+        reapplyAlarm.addRequest({ forceShowAllUiBars() }, 250)
         log.info("Compact Mode disabled")
     }
 
@@ -273,130 +279,176 @@ class CompactModeManager : Disposable {
         return null
     }
 
+    private fun runOnEdtSync(action: () -> Unit) {
+        val app = ApplicationManager.getApplication()
+        if (app.isDispatchThread) action() else app.invokeAndWait { action() }
+    }
+
     private fun applyScope(hide: Boolean, temporary: Boolean = false) {
-        try {
-            // Do not perform hide operations when the feature is disabled
-            if (hide && !settings.enabled) return
-            if (!isNewUI()) return
-            val ui = uiSettings() ?: return
-            val keys = mapOf(
-                // getters coverage across IDE versions
-                "top" to listOf("isShowMainToolbar", "getShowMainToolbar", "isMainToolbarVisible", "getMainToolbarVisible", "isShowMainToolbarInNewUI", "getShowMainToolbarInNewUI"),
-                "nav" to listOf("isShowNavigationBar", "getShowNavigationBar", "isNavigationBarVisible", "getNavigationBarVisible"),
-                "stripesHide" to listOf("isHideToolStripes", "getHideToolStripes"),
-                "stripesShow" to listOf("isShowToolWindowsBars", "getShowToolWindowsBars", "isShowToolWindowBars", "getShowToolWindowBars"),
-                "status" to listOf("isShowStatusBar", "getShowStatusBar", "isStatusBarVisible", "getStatusBarVisible"),
-            )
-
-            if (!temporary && original == null) {
-                original = mapOf(
-                    "top" to (getBoolean(ui, keys["top"]!!) ?: true),
-                    "nav" to (getBoolean(ui, keys["nav"]!!) ?: true),
-                    // Prefer positive show flag if available
-                    "stripes" to (
-                        (getBoolean(ui, keys["stripesShow"]!!) ?: true) && !(getBoolean(ui, keys["stripesHide"]!!) ?: false)
-                    ),
-                    "status" to (getBoolean(ui, keys["status"]!!) ?: true),
+        runOnEdtSync {
+            try {
+                // Do not perform hide operations when the feature is disabled
+                if (hide && !settings.enabled) return@runOnEdtSync
+                if (!isNewUI()) return@runOnEdtSync
+                val ui = uiSettings() ?: return@runOnEdtSync
+                val keys = mapOf(
+                    // getters coverage across IDE versions
+                    "top" to listOf("isShowMainToolbar", "getShowMainToolbar", "isMainToolbarVisible", "getMainToolbarVisible", "isShowMainToolbarInNewUI", "getShowMainToolbarInNewUI"),
+                    "nav" to listOf("isShowNavigationBar", "getShowNavigationBar", "isNavigationBarVisible", "getNavigationBarVisible"),
+                    "stripesHide" to listOf("isHideToolStripes", "getHideToolStripes"),
+                    "stripesShow" to listOf("isShowToolWindowsBars", "getShowToolWindowsBars", "isShowToolWindowBars", "getShowToolWindowBars"),
+                    "status" to listOf("isShowStatusBar", "getShowStatusBar", "isStatusBarVisible", "getStatusBarVisible"),
                 )
-            }
 
-            internalApply = true
-            // Apply based on scope (full hide/show)
-            if (settings.scope.hideTopToolbar) setBoolean(ui, listOf("setShowMainToolbar", "setMainToolbarVisible", "setShowMainToolbarInNewUI"), !hide)
-            if (settings.scope.hideNavBar) setBoolean(ui, listOf("setShowNavigationBar", "setNavigationBarVisible"), !hide)
-            if (settings.scope.hideToolWindowStripes) {
-                setBoolean(ui, listOf("setHideToolStripes"), hide)
-                setBoolean(ui, listOf("setShowToolWindowsBars", "setShowToolWindowBars"), !hide)
+                if (!temporary && original == null) {
+                    original = mapOf(
+                        "top" to (getBoolean(ui, keys["top"]!!) ?: true),
+                        "nav" to (getBoolean(ui, keys["nav"]!!) ?: true),
+                        // Prefer positive show flag if available
+                        "stripes" to (
+                            (getBoolean(ui, keys["stripesShow"]!!) ?: true) && !(getBoolean(ui, keys["stripesHide"]!!) ?: false)
+                        ),
+                        "status" to (getBoolean(ui, keys["status"]!!) ?: true),
+                    )
+                }
+
+                internalApply = true
+                // Apply based on scope (full hide/show)
+                if (settings.scope.hideTopToolbar) setBoolean(ui, listOf("setShowMainToolbar", "setMainToolbarVisible", "setShowMainToolbarInNewUI"), !hide)
+                if (settings.scope.hideNavBar) setBoolean(ui, listOf("setShowNavigationBar", "setNavigationBarVisible"), !hide)
+                if (settings.scope.hideToolWindowStripes) {
+                    setBoolean(ui, listOf("setHideToolStripes"), hide)
+                    setBoolean(ui, listOf("setShowToolWindowsBars", "setShowToolWindowBars"), !hide)
+                }
+                if (settings.scope.hideStatusBar) setBoolean(ui, listOf("setShowStatusBar", "setStatusBarVisible"), !hide)
+                fireSettingsChanged(ui)
+            } catch (t: Throwable) {
+                log.warn("Compact Mode applyScope failed (graceful degradation): ${t.message}")
+            } finally {
+                internalApply = false
             }
-            if (settings.scope.hideStatusBar) setBoolean(ui, listOf("setShowStatusBar", "setStatusBarVisible"), !hide)
-            fireSettingsChanged(ui)
-        } catch (t: Throwable) {
-            log.warn("Compact Mode applyScope failed (graceful degradation): ${t.message}")
-        } finally {
-            internalApply = false
         }
     }
 
     private fun restoreOriginal(): Boolean {
-        return try {
-            val snapshot = original ?: return false
-            val ui = uiSettings() ?: return false
-            internalApply = true
-            // Restore each if present in snapshot
-            snapshot["top"]?.let { setBoolean(ui, listOf("setShowMainToolbar", "setMainToolbarVisible", "setShowMainToolbarInNewUI"), it) }
-            snapshot["nav"]?.let { setBoolean(ui, listOf("setShowNavigationBar", "setNavigationBarVisible"), it) }
-            snapshot["stripes"]?.let {
-                // stripes snapshot represents visibility
-                setBoolean(ui, listOf("setHideToolStripes"), !it)
-                setBoolean(ui, listOf("setShowToolWindowsBars", "setShowToolWindowBars"), it)
+        var ok = false
+        runOnEdtSync {
+            ok = try {
+                val snapshot = original ?: return@runOnEdtSync
+                val ui = uiSettings() ?: return@runOnEdtSync
+                internalApply = true
+                // Restore each if present in snapshot
+                snapshot["top"]?.let { setBoolean(ui, listOf("setShowMainToolbar", "setMainToolbarVisible", "setShowMainToolbarInNewUI"), it) }
+                snapshot["nav"]?.let { setBoolean(ui, listOf("setShowNavigationBar", "setNavigationBarVisible"), it) }
+                snapshot["stripes"]?.let {
+                    // stripes snapshot represents visibility
+                    setBoolean(ui, listOf("setHideToolStripes"), !it)
+                    setBoolean(ui, listOf("setShowToolWindowsBars", "setShowToolWindowBars"), it)
+                }
+                snapshot["status"]?.let { setBoolean(ui, listOf("setShowStatusBar", "setStatusBarVisible"), it) }
+                fireSettingsChanged(ui)
+                original = null
+                true
+            } catch (t: Throwable) {
+                log.warn("Failed to restore original UI settings: ${t.message}")
+                false
+            } finally {
+                internalApply = false
             }
-            snapshot["status"]?.let { setBoolean(ui, listOf("setShowStatusBar", "setStatusBarVisible"), it) }
-            fireSettingsChanged(ui)
-            original = null
-            true
-        } catch (t: Throwable) {
-            log.warn("Failed to restore original UI settings: ${t.message}")
-            false
-        } finally {
-            internalApply = false
         }
+        return ok
     }
 
     private fun applyDerivedVisibility() {
-        try {
-            if (!settings.enabled) return
-            if (!isNewUI()) return
-            val ui = uiSettings() ?: return
-            val showTop = settings.scope.hideTopToolbar && (holdActive || hoverTopActive)
-            val showNav = settings.scope.hideNavBar && (holdActive || hoverTopActive)
-            val showStripes = settings.scope.hideToolWindowStripes && (holdActive || hoverLeftStripeActive || hoverRightStripeActive || hoverBottomStripeActive)
-            val showStatus = settings.scope.hideStatusBar && (holdActive || hoverBottomActive)
+        runOnEdtSync {
+            try {
+                if (!settings.enabled) return@runOnEdtSync
+                if (!isNewUI()) return@runOnEdtSync
+                val ui = uiSettings() ?: return@runOnEdtSync
+                val showTop = settings.scope.hideTopToolbar && (holdActive || hoverTopActive)
+                val showNav = settings.scope.hideNavBar && (holdActive || hoverTopActive)
+                val showStripes = settings.scope.hideToolWindowStripes && (holdActive || hoverLeftStripeActive || hoverRightStripeActive || hoverBottomStripeActive)
+                val showStatus = settings.scope.hideStatusBar && (holdActive || hoverBottomActive)
 
-            internalApply = true
-            if (settings.scope.hideTopToolbar) setBoolean(ui, listOf("setMainToolbarVisible", "setShowMainToolbarInNewUI"), showTop)
-            if (settings.scope.hideNavBar) setBoolean(ui, listOf("setNavigationBarVisible"), showNav)
-            if (settings.scope.hideToolWindowStripes) {
-                setBoolean(ui, listOf("setHideToolStripes"), !showStripes)
-                setBoolean(ui, listOf("setShowToolWindowsBars", "setShowToolWindowBars"), showStripes)
+                internalApply = true
+                if (settings.scope.hideTopToolbar) setBoolean(ui, listOf("setMainToolbarVisible", "setShowMainToolbarInNewUI"), showTop)
+                if (settings.scope.hideNavBar) setBoolean(ui, listOf("setNavigationBarVisible"), showNav)
+                if (settings.scope.hideToolWindowStripes) {
+                    setBoolean(ui, listOf("setHideToolStripes"), !showStripes)
+                    setBoolean(ui, listOf("setShowToolWindowsBars", "setShowToolWindowBars"), showStripes)
+                }
+                if (settings.scope.hideStatusBar) setBoolean(ui, listOf("setStatusBarVisible"), showStatus)
+                fireSettingsChanged(ui)
+            } catch (t: Throwable) {
+                log.warn("Compact Mode applyDerivedVisibility failed: ${t.message}")
+            } finally {
+                internalApply = false
             }
-            if (settings.scope.hideStatusBar) setBoolean(ui, listOf("setStatusBarVisible"), showStatus)
-            fireSettingsChanged(ui)
-        } catch (t: Throwable) {
-            log.warn("Compact Mode applyDerivedVisibility failed: ${t.message}")
-        } finally {
-            internalApply = false
         }
     }
 
     private fun updateFramePadding() {
-        if (!settings.enabled) { clearFramePadding(); return }
-        if (!isNewUI()) { clearFramePadding(); return }
-        val pad = settings.edgePaddingPx.coerceAtLeast(4)
-        val topPad = pad
-        val leftPad = pad
-        val bottomPad = pad
-        val rightPad = pad
-        ProjectManager.getInstance().openProjects.forEach { project ->
-            val frame = WindowManager.getInstance().getFrame(project) ?: return@forEach
-            val content = (frame.rootPane.contentPane as? JComponent) ?: return@forEach
-            if (!originalBorders.containsKey(content)) {
-                originalBorders[content] = content.border
+        runOnEdtSync {
+            if (!settings.enabled) { clearFramePadding(); return@runOnEdtSync }
+            if (!isNewUI()) { clearFramePadding(); return@runOnEdtSync }
+            val pad = settings.edgePaddingPx.coerceAtLeast(4)
+            val topPad = pad
+            val leftPad = pad
+            val bottomPad = pad
+            val rightPad = pad
+            ProjectManager.getInstance().openProjects.forEach { project ->
+                val frame = WindowManager.getInstance().getFrame(project) ?: return@forEach
+                val content = (frame.rootPane.contentPane as? JComponent) ?: return@forEach
+                if (!originalBorders.containsKey(content)) {
+                    originalBorders[content] = content.border
+                }
+                content.border = JBUI.Borders.empty(topPad, leftPad, bottomPad, rightPad)
+                content.revalidate()
+                content.repaint()
             }
-            content.border = JBUI.Borders.empty(topPad, leftPad, bottomPad, rightPad)
-            content.revalidate()
-            content.repaint()
         }
     }
 
     private fun clearFramePadding() {
-        ProjectManager.getInstance().openProjects.forEach { project ->
-            val frame = WindowManager.getInstance().getFrame(project) ?: return@forEach
-            val content = (frame.rootPane.contentPane as? JComponent) ?: return@forEach
-            val orig = originalBorders.remove(content)
-            if (orig != null) {
-                content.border = orig
-                content.revalidate()
-                content.repaint()
+        runOnEdtSync {
+            ProjectManager.getInstance().openProjects.forEach { project ->
+                val frame = WindowManager.getInstance().getFrame(project) ?: return@forEach
+                val content = (frame.rootPane.contentPane as? JComponent) ?: return@forEach
+                val orig = originalBorders.remove(content)
+                if (orig != null) {
+                    content.border = orig
+                    content.revalidate()
+                    content.repaint()
+                } else {
+                    // Safety: if we don't have a stored border but padding seems applied, set empty(0)
+                    val current = content.border
+                    if (current is javax.swing.border.EmptyBorder) {
+                        content.border = JBUI.Borders.empty()
+                        content.revalidate()
+                        content.repaint()
+                    }
+                }
+            }
+        }
+    }
+
+    private fun forceShowAllUiBars() {
+        runOnEdtSync {
+            try {
+                if (!isNewUI()) return@runOnEdtSync
+                val ui = uiSettings() ?: return@runOnEdtSync
+                internalApply = true
+                // Unconditionally show main toolbar, nav bar, stripes, status bar
+                setBoolean(ui, listOf("setShowMainToolbar", "setMainToolbarVisible", "setShowMainToolbarInNewUI"), true)
+                setBoolean(ui, listOf("setShowNavigationBar", "setNavigationBarVisible"), true)
+                setBoolean(ui, listOf("setHideToolStripes"), false)
+                setBoolean(ui, listOf("setShowToolWindowsBars", "setShowToolWindowBars"), true)
+                setBoolean(ui, listOf("setShowStatusBar", "setStatusBarVisible"), true)
+                fireSettingsChanged(ui)
+            } catch (t: Throwable) {
+                log.warn("forceShowAllUiBars failed: ${t.message}")
+            } finally {
+                internalApply = false
             }
         }
     }
