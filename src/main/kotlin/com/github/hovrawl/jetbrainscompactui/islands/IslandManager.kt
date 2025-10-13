@@ -61,9 +61,20 @@ class IslandManager(private val project: Project) {
             // Show first; platform may reset the mode here
             toOpen.forEach { it.show() }
 
-            // Then enforce desired hover view mode (Slide/Push)
-            toOpen.forEach { tw ->
-                hoverType?.let { applyHoverViewMode(tw, it) }
+            // Then enforce desired hover view mode (Slide/Push) on EDT after show()
+            if (hoverType != null) {
+                val windows = toOpen.toList()
+                SwingUtilities.invokeLater {
+                    windows.forEach { tw -> applyHoverViewMode(tw, hoverType) }
+                }
+                if (hoverType == HoverType.SLIDE) {
+                    // Re-apply SLIDE shortly after to win any race with platform animation resets
+                    val timer = javax.swing.Timer(120) {
+                        windows.forEach { tw -> applyHoverViewMode(tw, hoverType) }
+                    }
+                    timer.isRepeats = false
+                    timer.start()
+                }
             }
 
             if (focusOwner != null) {
@@ -94,6 +105,11 @@ class IslandManager(private val project: Project) {
 
         toolWindowsOnSide(manager, side).forEach { tw -> if (tw.isVisible) tw.hide() }
         setState(side, isOpen = false, pinned = false)
+    }
+
+    fun isOpen(side: IslandSide): Boolean {
+        val manager = ToolWindowManager.getInstance(project)
+        return toolWindowsOnSide(manager, side).any { it.isVisible }
     }
 
     private fun setState(

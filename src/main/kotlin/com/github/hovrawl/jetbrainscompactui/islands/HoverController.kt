@@ -17,6 +17,10 @@ class HoverController(private val project: Project) {
     private data class Pending(var enter: Boolean = false, var leave: Boolean = false)
     private val pending = mutableMapOf<IslandSide, Pending>()
 
+    // Grace period after opening to avoid flaky initial leave before the sliding panel settles
+    private val suppressLeaveUntil: MutableMap<IslandSide, Long> = mutableMapOf()
+    private fun now() = System.currentTimeMillis()
+
     private val state: CompactUiState get() = service()
     private val islands: IslandManager get() = project.service()
     private val compact: CompactModeManager get() = service()
@@ -43,8 +47,22 @@ class HoverController(private val project: Project) {
         alarm.addRequest({
             if (p.enter && !p.leave) {
                 when (prefs.hoverType) {
-                    HoverType.SLIDE -> islands.open(side, pinned = false, transientPinned = false, hoverType = HoverType.SLIDE)
-                    HoverType.PUSH -> islands.open(side, pinned = true, transientPinned = true, hoverType = HoverType.PUSH)
+                    HoverType.SLIDE -> {
+                        islands.open(side, pinned = false, transientPinned = false, hoverType = HoverType.SLIDE)
+                        // Suppress leave briefly to let the UI attach and our edge watcher pick up rectangles
+                        suppressLeaveUntil[side] = now() + 260L
+                        // Re-check visibility shortly after; if not open while we still intend to be, reopen once
+                        alarm.addRequest({
+                            if (p.enter && !p.leave && !islands.isOpen(side)) {
+                                islands.open(side, pinned = false, transientPinned = false, hoverType = HoverType.SLIDE)
+                                suppressLeaveUntil[side] = now() + 200L
+                            }
+                        }, 160)
+                    }
+                    HoverType.PUSH -> {
+                        islands.open(side, pinned = true, transientPinned = true, hoverType = HoverType.PUSH)
+                        suppressLeaveUntil[side] = now() + 200L
+                    }
                 }
             }
         }, delay)
@@ -54,6 +72,9 @@ class HoverController(private val project: Project) {
         val prefs = state.data.islands[side]?.validated() ?: return
         val hoverAllowed = prefs.hoverEnabled || compact.settings.enabled
         if (!hoverAllowed) return
+        // If we just opened, ignore transient leave flicker
+        val until = suppressLeaveUntil[side] ?: 0L
+        if (now() < until) return
         val delay = if (Platform.isReducedMotionEnabled()) 0 else prefs.collapseDelayMs
         val p = pending.getOrPut(side) { Pending() }
         p.leave = true
